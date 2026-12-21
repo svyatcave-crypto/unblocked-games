@@ -29,9 +29,33 @@
     let a = (seed * 2654435761) >>> 0;
     return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   }
+  // A hole that is only one square becomes two squares long. Works on tile numbers and on saved letters.
+  function widen(t, M, len, none = 0) {
+    const empty = (r, l) => +t[r * M + (l + M) % M] === 0;
+    for (let r = 9; r < len - 7; r++) for (let l = 0; l < M; l++) {
+      if (!empty(r, l) || empty(r + 1, l) || empty(r - 1, l) || empty(r, l + 1) || empty(r, l - 1)) continue;
+      const fits = [r + 1, r - 1].filter(q => q >= 9 && q < len - 7), q = fits.find(q => +t[q * M + l] !== 5);
+      t[(q === undefined ? fits[0] : q) * M + l] = none;
+    }
+    return t;
+  }
+  // Adds gems along a way through, wherever a stretch of the level has none.
+  function addGems(L) {
+    const good = ([r, l]) => r > 9 && r < L.len - 7 && L.t[r * L.M + l] !== VOID, want = Math.max(2, Math.min(8, Math.round(L.len / 25)));
+    let spots = (findWay(L) || []).filter(good);
+    if (!spots.length) for (let i = 0; i < L.t.length; i++) { const p = [Math.floor(i / L.M), i % L.M]; if (good(p)) spots.push(p); }
+    const from = 10, size = (L.len - 17) / want;
+    for (let i = 0; i < want; i++) {
+      const a = from + i * size, b = a + size, mid = (a + b) / 2;
+      if (L.gems.some(g => g.r >= a && g.r < b)) continue;
+      const near = spots.filter(([r]) => r >= a && r < b).sort((x, y) => Math.abs(x[0] - mid) - Math.abs(y[0] - mid))[0];
+      if (near) L.gems.push({ r: near[0], l: near[1] });
+    }
+    return L;
+  }
   function makeLevel(n) {
     for (let attempt = 0; attempt < 60; attempt++) {
-      const L = sketch(n, attempt), way = findWay(L);
+      const L = sketch(n, attempt); widen(L.t, L.M, L.len); const way = findWay(L);
       if (!way) continue;
       // Gems sit along a way that is known to work.
       const R = random(n * 77 + 5), spots = way.filter(([r]) => r > 9 && r < L.len - 7);
@@ -448,6 +472,6 @@
     c.save(); const k = Math.max(w / W, hh / H); c.translate((w - W * k) / 2, (hh - H * k) / 2); c.scale(k, k); render(c, run, { turn: angleOf(L, run.u), colors: tint(L) }, ALIENS[0]); c.restore();
   }
 
-  U.run = { mount: mountRun, cover: runCover, load, LAST, makeLevel, Run, ALIENS, POWERS, drawAlien };
+  U.run = { mount: mountRun, cover: runCover, load, LAST, makeLevel, widen, addGems, Run, ALIENS, POWERS, drawAlien };
   U.STARTERS.unshift({ id: 'run', custom: true, kind: 'Tunnel runner', starter: true, title: 'Run', author: 'Unblocked Games', about: 'You are a small alien a long way from home. Run through square and round tunnels, jump over the void, and don\'t trust the cracked tiles.', mode: 'dash' });
 })();

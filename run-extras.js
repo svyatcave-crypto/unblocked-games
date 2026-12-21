@@ -11,16 +11,16 @@
   // Turns whatever was saved into a safe level the game can run.
   function open(raw) {
     const d = raw && typeof raw === 'object' ? raw : {}, int = (v, a, b, z) => Number.isInteger(v) ? Math.max(a, Math.min(b, v)) : z, real = (v, a, b, z) => typeof v === 'number' && isFinite(v) ? Math.max(a, Math.min(b, v)) : z;
-    const F = int(d.F, 4, 16, 4), K = F * int(d.K, 1, 5, 1) > 30 ? 1 : int(d.K, 1, 5, 1), M = F * K, len = int(d.len, 30, 200, 50), cells = typeof d.cells === 'string' ? d.cells : '';
+    const F = int(d.F, 4, 16, 4), K = F * int(d.K, 1, 5, 1) > 30 ? 1 : int(d.K, 1, 5, 1), M = F * K, len = int(d.len, 30, 200, 50), cells = R.widen((typeof d.cells === 'string' ? d.cells : '').slice(0, M * len).padEnd(M * len, '0').replace(/[^0-5]/g, '0').split(''), M, len, '0');
     const t = new Uint8Array(M * len), gems = [];
     for (let i = 0; i < t.length; i++) {
-      const r = Math.floor(i / M), c = '012345'.includes(cells[i] || 'x') ? +cells[i] : 0;
+      const r = Math.floor(i / M), c = +cells[i];
       if (c === 5 && r >= HEAD && r < len - TAIL && gems.length < 60) gems.push({ r, l: i % M });
       t[i] = r < HEAD || r >= len - TAIL ? 1 : c === 5 ? 1 : c;
     }
     const x = d.hero, hero = x && typeof x === 'object' && typeof x.art === 'string' && /^[0-9a-f.]{256}$/.test(x.art) && !/^\.+$/.test(x.art)
       ? { name: typeof x.name === 'string' && x.name.trim() ? x.name.trim().slice(0, 20) : 'a mystery', art: x.art, powers: Object.keys(R.POWERS).filter(p => Array.isArray(x.powers) && x.powers.includes(p)).slice(0, 2) } : null;
-    return { n: 0, hero, F, K, M, len, t, gems, round: K === 1, speed: real(d.speed, 6, 11, 8), start: Math.floor(K / 2), hue: real(d.hue, 0, 360, 230), dark: d.dark === true };
+    return R.addGems({ n: 0, hero, F, K, M, len, t, gems, round: K === 1, speed: real(d.speed, 6, 11, 8), start: Math.floor(K / 2), hue: real(d.hue, 0, 360, 230), dark: d.dark === true });
   }
   function blank(shape, len) {
     const { F, K } = SHAPES[shape], M = F * K; let cells = '';
@@ -203,8 +203,10 @@
         keep(); const cells = L().cells.split(''); for (const [x, y] of U.solid(d.path)) if (y >= HEAD && y < L().len - TAIL) cells[y * M() + x] = d.v;
         L().cells = cells.join(''); paint();
       }
+      if (d.v === '0') tidy();
       save(); side();
     };
+    const tidy = () => { L().cells = R.widen(L().cells.split(''), M(), L().len, '0').join(''); paint(); };
     board.addEventListener('pointerup', up); board.addEventListener('pointercancel', up);
 
     const tools = h('div', { class: 'tools', role: 'group', 'aria-label': 'Pieces' }), panel = h('div', { class: 'panel' }), kinds = h('div', { class: 'tools kinds-row', role: 'group', 'aria-label': 'Tunnel shape' });
@@ -257,10 +259,11 @@
         } finally { go.disabled = false; }
       }), h('label', null, 'Name of the level', name), h('label', null, 'Made by', author), go));
     }
-    const work = h('div', { class: 'work run-work' }, h('div', { class: 'middle' }, kinds, tools, h('p', { class: 'tip' }, 'This is the tunnel cut open and laid flat. You run from the bottom to the top. The left and right edges join up. For big shapes, turn on Draw and fill, then draw around the shape. Made a mistake? Pick Delete and click it.'), scroller), h('aside', { class: 'right', 'aria-label': 'Settings' }, panel)), test = h('div', { class: 'testing', hidden: true });
+    const work = h('div', { class: 'work run-work' }, h('div', { class: 'middle' }, kinds, tools, h('p', { class: 'tip' }, 'This is the tunnel cut open and laid flat. You run from the bottom to the top. The left and right edges join up. For big shapes, turn on Draw and fill, then draw around the shape. Made a mistake? Pick Delete and click it. Holes are always at least 2 squares, and gems get added for you.'), scroller), h('aside', { class: 'right', 'aria-label': 'Settings' }, panel)), test = h('div', { class: 'testing', hidden: true });
     const testBtn = h('button', { type: 'button', class: 'btn main', onclick: () => stop ? back() : go() }, 'Test it');
     function back() { stop(); stop = null; test.replaceChildren(); test.hidden = true; work.hidden = false; testBtn.textContent = 'Test it'; side(); }
     function go() {
+      tidy(); save();
       const stage = h('div'), now = mark(); test.append(stage); work.hidden = true; test.hidden = false; testBtn.textContent = 'Back to building';
       stop = R.mount(stage, { level: open(L()), name: 'Your level', auto: true, won: () => { m.beaten = now; save(); }, exit: { label: 'Back to building', go: back } });
     }
