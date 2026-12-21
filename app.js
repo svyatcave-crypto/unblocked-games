@@ -39,7 +39,9 @@
 
   async function home(my) {
     const search = h('input', { type: 'search', placeholder: 'Find a game', 'aria-label': 'Find a game', maxlength: 40 });
-    const normalTools = () => tools.replaceChildren(search, ...(S.staff() ? [h('button', { type: 'button', class: 'btn', onclick: () => tryIt(rearrange) }, 'Rearrange')] : []), h('a', { class: 'btn', href: '#/mine' }, 'My games'), h('a', { class: 'btn main', href: '#/new' }, 'Make a game'));
+    // Any built-in game can have a levels button here: give it a showLevels function.
+    const levelButtons = () => U.STARTERS.filter(g => g.showLevels).map(g => h('button', { type: 'button', class: 'btn', onclick: () => g.showLevels() }, g.title + ' levels'));
+    const normalTools = () => tools.replaceChildren(search, ...levelButtons(), ...(S.staff() ? [h('button', { type: 'button', class: 'btn', onclick: () => tryIt(rearrange) }, 'Rearrange')] : []), h('a', { class: 'btn', href: '#/mine' }, 'My games'), h('a', { class: 'btn main', href: '#/new' }, 'Make a game'));
     normalTools();
     const grid = h('ul', { class: 'grid' }), foot = h('div', { class: 'foot' });
     main.replaceChildren(h('h1', { class: 'sr' }, 'Games'), grid, foot);
@@ -105,8 +107,6 @@
     if (extra && id === 'run' && !addon) return main.replaceChildren(note('That level isn\'t here any more.', h('a', { class: 'btn main', href: '#/play/run' }, 'Play Run')));
     if (!g) return main.replaceChildren(note('That game isn\'t here any more.', h('a', { class: 'btn main', href: '#/' }, 'See all games')));
     document.title = g.title + ' | Unblocked Games';
-    // Any game can have this: give it a showLevels function.
-    if (g.showLevels) backBar('All games', '#/', h('button', { type: 'button', class: 'btn main', onclick: () => g.showLevels() }, g.title + ' levels'));
     const stage = h('div'), own = S.drafts().find(d => d.id === id || d.cloudId === id), canEdit = own || (S.me.id && (g.owner === S.me.id || S.me.role === 'owner'));
     const openCopy = async () => {
       let d = own;
