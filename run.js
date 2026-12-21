@@ -297,11 +297,14 @@
   /* ---------- the game on the page ---------- */
 
   const heroText = hero => 'You are ' + hero.name + '.' + hero.powers.map(p => ' ' + POWERS[p].name + ': ' + POWERS[p].about).join('');
+  const LAST = 50;   // after this one come the levels players made
   const KEY = 'unblocked-games-run';
   function load() {
     let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { }
     const whole = (v, max) => Number.isInteger(v) && v >= 0 ? Math.min(v, max) : 0;
-    s = { level: Math.max(1, whole(s.level, 1e6)), best: Math.max(1, whole(s.best, 1e6)), gems: whole(s.gems, 1e6), skin: whole(s.skin, ALIENS.length - 1) };
+    const ids = v => Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(-2000) : [];
+    // done: player levels finished this time round. paid: ones that already gave their gems.
+    s = { done: ids(s.done), paid: ids(s.paid), level: Math.max(1, whole(s.level, LAST + 1)), best: Math.max(1, whole(s.best, LAST + 1)), gems: whole(s.gems, 1e6), skin: whole(s.skin, ALIENS.length - 1) };
     if (ALIENS[s.skin].cost > s.gems) s.skin = 0;
     return s;
   }
@@ -322,37 +325,74 @@
     let run, view, paused = true, going = false, dead = false, raf = 0, last = 0, acc = 0, flash = 0, wait = 0, sayTimer = 0, beat = 0, beatAt = 0;
     const HINTS = { 1: 'Jump over the void. You can run up the walls too!', 3: 'Cracked tiles fall when you step on them. Keep moving!', 4: 'Yellow tiles bounce you up high.', 6: 'Pink tiles make you zoom.' };
     function talk(text) { clearTimeout(sayTimer); say.textContent = text || ''; say.hidden = !text; if (text) sayTimer = setTimeout(() => { say.hidden = true; }, 4200); }
-    const own = opts.level;   // an add-on level instead of the endless ones
+    const own = opts.level;   // an add-on level opened by its code
+    let cur = null;           // the player level that is up now, once past the last built-in one
+    let busy = false;         // nothing to run right now: loading, or the end screen
+    const newGems = () => cur ? !save.paid.includes(cur.id) : save.level >= save.best;
+    const hello = () => own ? own.hero && heroText(own.hero) : cur ? '"' + cur.name + '"' + (cur.author ? ' by ' + cur.author : '') + '.' + (cur.L.hero ? ' ' + heroText(cur.L.hero) : '') : HINTS[save.level];
+    function card(title, text, ...buttons) {
+      over.replaceChildren(h('div', { class: 'over-in' }, h('h2', null, title), h('p', { role: 'status' }, text), h('div', { class: 'row' }, buttons)));
+      over.hidden = false; const b = over.querySelector('button'); if (b) b.focus({ preventScroll: true });
+    }
+    // Starts whichever level is up next.
+    async function next() {
+      if (save.level <= LAST) { cur = null; begin(true); play(); return; }
+      cur = null; busy = paused = true; card('Run', 'Loading the next level…');
+      try {
+        let row = null;
+        for (const r of await U.run.queue()) { if (save.done.includes(r.id)) continue; row = await U.run.loadLevel(r.id); if (row) break; }
+        if (dead) return;
+        if (!row) return end();
+        cur = row; begin(true); going = true; if (document.hidden) menu(); else { play(); talk(hello()); }
+      } catch (e) { if (!dead) card('That didn\'t load', e.message || 'Check your internet.', btn('Try again', next, true), btn('Menu', menu)); }
+    }
+    function end() {
+      const tell = btn(U.run.notify.on() ? 'We\'ll tell you' : 'Notify me', () => { U.run.notify.set(true); tell.disabled = true; tell.textContent = 'We\'ll tell you'; over.querySelector('p').textContent = 'Done! When there\'s a new level, you\'ll see a message when you open this site.'; }, true);
+      tell.disabled = U.run.notify.on();
+      card('You ran out of levels!', 'You beat every single one. Want to know when there\'s a new one?', tell, h('a', { class: 'btn', href: '#/run-maker' }, 'Make a level'), btn('Menu', menu));
+    }
     function begin(fresh) {
-      const L = own || (fresh || !run ? makeLevel(save.level) : run.L);
+      const L = own || (fresh || !run ? cur ? cur.L : makeLevel(Math.min(save.level, LAST)) : run.L);
       run = new Run(L, (name, x) => { if (noise[name]) noise[name](x); });
       const turn = angleOf(L, run.u); view = { turn, colors: fresh || !view ? tint(L) : view.colors };
-      acc = 0; inp.jump = false; flash = 1;
-      if (fresh && going && !own) talk(HINTS[save.level]);
+      acc = 0; inp.jump = false; flash = 1; busy = false;
+      if (fresh && going && !own) talk(hello());
     }
     function finish() {
       if (own) {
-        paused = true; if (opts.won) opts.won();
+        busy = paused = true; if (opts.won) opts.won();
         over.replaceChildren(h('div', { class: 'over-in' }, h('h2', null, 'You beat it!'), h('p', null, 'Gems: ' + run.taken.size + ' of ' + own.gems.length), h('div', { class: 'row' }, btn('Play again', () => { begin(true); play(); }, true), opts.exit && btn(opts.exit.label, opts.exit.go))));
         over.hidden = false; over.querySelector('button').focus({ preventScroll: true }); return;
       }
-      if (save.level >= save.best) {
-        const had = save.gems; save.gems += run.taken.size; save.best = save.level + 1;
+      if (newGems()) {
+        const had = save.gems; save.gems += run.taken.size; if (cur) save.paid.push(cur.id); else save.best = save.level + 1;
         const got = ALIENS.find(a => a.cost > had && a.cost <= save.gems);
         if (got) U.toast('New alien unlocked: ' + got.name + '! Pause to pick it.');
       }
-      save.level++; store(); begin(true);
+      if (cur) save.done.push(cur.id); else save.level++;
+      store(); if (save.level > LAST) next(); else begin(true);
     }
     const btn = (label, go, main) => h('button', { type: 'button', class: 'btn' + (main ? ' main' : ''), onclick: go }, label);
     // For admins and Board checking.
-    const game = { level: () => save.level, jump: n => { save.level = n; save.best = Math.max(save.best, n); store(); begin(true); going = true; play(); talk('Good luck!'); } };
+    const game = {
+      level: () => save.level <= LAST ? save.level : LAST + 1 + save.done.length,
+      jump: async n => {
+        try {
+          const line = n > LAST ? await U.run.queue() : [], k = Math.min(n - LAST, line.length);
+          if (dead) return;
+          if (n > LAST + line.length) U.toast('There aren\'t that many levels yet, so this is the last one.');
+          save.level = Math.min(n, k > 0 ? LAST + 1 : LAST); save.done = k > 0 ? line.slice(0, k - 1).map(r => r.id) : []; save.best = Math.max(save.best, save.level); store(); next();
+        } catch (e) { U.toast(e.message || 'That didn\'t work. Try again.'); }
+      },
+    };
+    const resume = () => !own && save.level > LAST && !cur ? next() : play();
     function menu() {
       if (own) {
         over.replaceChildren(h('div', { class: 'over-in' }, h('h2', null, opts.name), opts.by && h('p', null, 'by ' + opts.by), own.hero && h('p', null, heroText(own.hero)), h('div', { class: 'row' }, btn(going ? 'Keep running' : 'Run', play, true), !own.hero && btn('Pick your alien', skins), opts.exit && btn(opts.exit.label, opts.exit.go))));
         over.hidden = false; over.querySelector('button').focus({ preventScroll: true }); return;
       }
       over.replaceChildren(h('div', { class: 'over-in' }, h('h2', { class: 'run-title' }, U.STARTERS.find(g => g.id === 'run').title), h('p', null, going ? 'Paused.' : 'The way home is long. Don\'t look down.'),
-        h('div', { class: 'row' }, btn(going || save.level > 1 ? 'Keep running' : 'Run', play, true), btn('Pick your alien', skins), (going || save.level > 1) && btn('Start over', async () => { if (await U.ask('Start from the beginning?', 'You go back to the first tunnel. You keep your gems and aliens.', 'Start over')) { save.level = 1; store(); going = true; begin(true); play(); } })),
+        h('div', { class: 'row' }, btn(going || save.level > 1 ? 'Keep running' : 'Run', resume, true), btn('Pick your alien', skins), (going || save.level > 1) && btn('Start over', async () => { if (await U.ask('Start from the beginning?', 'You go back to the first tunnel. You keep your gems and aliens.', 'Start over')) { save.level = 1; save.done = []; store(); going = true; next(); } })),
         h('div', { class: 'row' }, btn('Add-on levels', () => U.run.addons()), btn('Board checking', () => U.run.checking(game)), btn('Admin', () => U.run.admin(game)))));
       over.hidden = false; over.querySelector('button').focus({ preventScroll: true });
     }
@@ -365,8 +405,8 @@
         })), h('div', { class: 'row' }, btn('Done', menu, true))));
       over.hidden = false;
     }
-    function play() { U.sound.wake(); const first = !going; going = true; paused = false; over.hidden = true; pauseBtn.textContent = 'Pause'; canvas.focus({ preventScroll: true }); if (first) talk(own ? own.hero && heroText(own.hero) : HINTS[save.level]); }
-    function pause(on) { if (!going || on === paused) return; if (on) { paused = true; pauseBtn.textContent = 'Keep running'; menu(); } else play(); }
+    function play() { U.sound.wake(); const first = !going; going = true; paused = false; over.hidden = true; pauseBtn.textContent = 'Pause'; canvas.focus({ preventScroll: true }); if (first) talk(hello()); }
+    function pause(on) { if (!going || busy || on === paused) return; if (on) { paused = true; pauseBtn.textContent = 'Keep running'; menu(); } else play(); }
 
     const SONG = [57, 0, 64, 0, 69, 0, 67, 64, 55, 0, 62, 0, 67, 0, 66, 62, 53, 0, 60, 0, 65, 0, 64, 60, 52, 0, 59, 0, 64, 67, 71, 0];
     function frame(now) {
@@ -384,10 +424,10 @@
       const to = angleOf(run.L, run.u), k = 1 - Math.exp(-dt * 11); view.turn += (to - view.turn) * k;
       const alien = ALIENS[save.skin];
       render(c, run, view, alien);
-      if (!paused && !U.Game.calm && (!(own && own.hero) && save.skin >= 3 || run.boost > 0) && run.ground) sparks.push({ x: W / 2 + (Math.random() - .5) * 30, y: H * .87, vx: (Math.random() - .5) * 3, vy: 1 + Math.random() * 2, n: 18 });
+      if (!paused && !U.Game.calm && (!run.L.hero && save.skin >= 3 || run.boost > 0) && run.ground) sparks.push({ x: W / 2 + (Math.random() - .5) * 30, y: H * .87, vx: (Math.random() - .5) * 3, vy: 1 + Math.random() * 2, n: 18 });
       for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.x += s.vx; s.y += s.vy; if (--s.n < 0) { sparks.splice(i, 1); continue; } c.globalAlpha = s.n / 18; c.fillStyle = alien.name === 'Ember' ? '#ff9d3c' : '#ffe27a'; c.fillRect(s.x, s.y, 4, 4); } c.globalAlpha = 1;
       if (flash > 0) { c.fillStyle = `rgba(11,10,31,${flash})`; c.fillRect(0, 0, W, H); flash -= dt * 3.2; }
-      if (going) { c.font = '700 18px Nunito, system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#ffc52e'; c.beginPath(); c.moveTo(22, 14); c.lineTo(30, 26); c.lineTo(22, 38); c.lineTo(14, 26); c.fill(); c.fillStyle = '#fff'; c.fillText(own ? run.taken.size : save.gems + (save.level >= save.best ? run.taken.size : 0), 38, 27); }
+      if (going) { c.font = '700 18px Nunito, system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#ffc52e'; c.beginPath(); c.moveTo(22, 14); c.lineTo(30, 26); c.lineTo(22, 38); c.lineTo(14, 26); c.fill(); c.fillStyle = '#fff'; c.fillText(own ? run.taken.size : save.gems + (newGems() && !busy ? run.taken.size : 0), 38, 27); }
     }
     const MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump' };
     function key(e) {
@@ -408,6 +448,6 @@
     c.save(); const k = Math.max(w / W, hh / H); c.translate((w - W * k) / 2, (hh - H * k) / 2); c.scale(k, k); render(c, run, { turn: angleOf(L, run.u), colors: tint(L) }, ALIENS[0]); c.restore();
   }
 
-  U.run = { mount: mountRun, cover: runCover, makeLevel, Run, ALIENS, POWERS, drawAlien };
+  U.run = { mount: mountRun, cover: runCover, load, LAST, makeLevel, Run, ALIENS, POWERS, drawAlien };
   U.STARTERS.unshift({ id: 'run', custom: true, kind: 'Tunnel runner', starter: true, title: 'Run', author: 'Unblocked Games', about: 'You are a small alien a long way from home. Run through square and round tunnels, jump over the void, and don\'t trust the cracked tiles.', mode: 'dash' });
 })();

@@ -185,4 +185,6 @@
   // The saved title is nice to have, so a slow answer doesn't hold up the page.
   const info = Promise.race([U.run.loadInfo().catch(() => { }), new Promise(r => setTimeout(r, 1500))]);
   Promise.all([S.loadMe().catch(() => { }), info]).then(route);
+  const look = () => U.run.notify.look().catch(() => { });
+  info.then(look); document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
 })();

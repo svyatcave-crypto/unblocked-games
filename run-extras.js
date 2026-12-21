@@ -43,6 +43,25 @@
     return row && { ...row, L: open(row.data) };
   }
 
+  // Player levels in the order an admin added them. They come after the last built-in level.
+  async function queue() { online(); return must(await db.from('run_levels').select('id').eq('status', 'added').order('added_at').order('id').limit(1000)); }
+
+  // "Notify me": there are no accounts, so this browser remembers it and looks when the site is opened.
+  const NOTE = 'unblocked-games-run-notify';
+  const notify = {
+    on: () => { try { return localStorage.getItem(NOTE) === '1'; } catch { return false; } },
+    set: on => { try { on ? localStorage.setItem(NOTE, '1') : localStorage.removeItem(NOTE); } catch { } },
+    look: async () => {
+      if (!db || !notify.on() || document.querySelector('.news')) return;
+      const { done } = R.load(), fresh = (await queue()).filter(r => !done.includes(r.id)).length;
+      if (!fresh || !notify.on() || document.querySelector('.news')) return;
+      const box = h('div', { class: 'news', role: 'status' }, h('p', null, fresh === 1 ? 'There\'s a new level in ' + entry().title + '!' : 'There are new levels in ' + entry().title + '!'),
+        h('button', { type: 'button', class: 'btn main', onclick: () => { shut(); if (location.hash === '#/play/run') dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/play/run'; } }, 'Play'), h('button', { type: 'button', class: 'btn', onclick: () => shut() }, 'Not now'));
+      const shut = () => { notify.set(false); box.remove(); };
+      document.body.append(box);
+    },
+  };
+
   /* ---------- pop-ups ---------- */
   function popup(title, ...kids) {
     const err = h('p', { class: 'err', role: 'alert' });
@@ -234,5 +253,5 @@
     return () => { if (stop) stop(); save(); };
   }
 
-  Object.assign(R, { open, loadInfo, loadLevel, addons, admin, checking, review, maker });
+  Object.assign(R, { open, loadInfo, loadLevel, queue, notify, addons, admin, checking, review, maker });
 })();
