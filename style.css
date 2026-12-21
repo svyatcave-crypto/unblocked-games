@@ -164,3 +164,11 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--blue); } i
 .kinds-row { align-items: center; }
 .tile:has(.moves) { display: flex; flex-direction: column; } .tile:has(.moves) .tile-a { flex: 1; height: auto; min-height: 0; }
 .review .people li { flex-wrap: wrap; max-width: 640px; }
+.dialog.wide { width: min(620px, calc(100vw - 24px)); }
+.directory { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; max-height: 55vh; overflow: auto; }
+.level-card { display: flex; align-items: center; gap: 14px; width: 100%; padding: 8px 14px 8px 8px; border: 0; border-radius: 10px; background: #e8eeff; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.level-card:hover { background: #dbe4fd; }
+.level-card canvas { flex: none; width: 60px; height: 60px; border-radius: 8px; background: var(--ink); image-rendering: auto; }
+.level-text { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; font-size: .88rem; } .level-text b { font-size: 1.05rem; }
+.level-no { font: 400 1.7rem/1 var(--title); }
+.dialog .directory li { margin: 0; padding: 0; border: 0; }

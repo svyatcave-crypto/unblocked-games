@@ -105,6 +105,8 @@
     if (extra && id === 'run' && !addon) return main.replaceChildren(note('That level isn\'t here any more.', h('a', { class: 'btn main', href: '#/play/run' }, 'Play Run')));
     if (!g) return main.replaceChildren(note('That game isn\'t here any more.', h('a', { class: 'btn main', href: '#/' }, 'See all games')));
     document.title = g.title + ' | Unblocked Games';
+    // Any game can have this: give it a showLevels function.
+    if (g.showLevels) backBar('All games', '#/', h('button', { type: 'button', class: 'btn main', onclick: () => g.showLevels() }, g.title + ' levels'));
     const stage = h('div'), own = S.drafts().find(d => d.id === id || d.cloudId === id), canEdit = own || (S.me.id && (g.owner === S.me.id || S.me.role === 'owner'));
     const openCopy = async () => {
       let d = own;

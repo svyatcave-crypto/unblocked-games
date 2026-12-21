@@ -439,6 +439,7 @@
       const scale = Math.max(1, Math.min(1.5, canvas.clientWidth * devicePixelRatio / W)), w = Math.round(W * scale);
       if (canvas.width !== w) { canvas.width = w; canvas.height = Math.round(H * scale); }
       c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+      if (!paused && document.querySelector('dialog[open]')) pause(true);
       if (!paused) {
         acc += dt; for (let n = 0; acc >= 1 / 120 && n < 14; n++) { acc -= 1 / 120; run.step(1 / 120, inp); }
         if (now >= beatAt) { const n = SONG[beat++ % SONG.length]; beatAt = Math.max(beatAt + 150, now); if (n) tone(440 * Math.pow(2, (n - 69) / 12), 440 * Math.pow(2, (n - 69) / 12), .24, 'triangle', .035); }
@@ -472,6 +473,6 @@
     c.save(); const k = Math.max(w / W, hh / H); c.translate((w - W * k) / 2, (hh - H * k) / 2); c.scale(k, k); render(c, run, { turn: angleOf(L, run.u), colors: tint(L) }, ALIENS[0]); c.restore();
   }
 
-  U.run = { mount: mountRun, cover: runCover, load, LAST, makeLevel, widen, addGems, Run, ALIENS, POWERS, drawAlien };
-  U.STARTERS.unshift({ id: 'run', custom: true, kind: 'Tunnel runner', starter: true, title: 'Run', author: 'Unblocked Games', about: 'You are a small alien a long way from home. Run through square and round tunnels, jump over the void, and don\'t trust the cracked tiles.', mode: 'dash' });
+  U.run = { mount: mountRun, cover: runCover, load, LAST, makeLevel, widen, addGems, Run, ALIENS, POWERS, drawAlien, drawHero };
+  U.STARTERS.unshift({ id: 'run', custom: true, showLevels: () => U.run.directory(), kind: 'Tunnel runner', starter: true, title: 'Run', author: 'Unblocked Games', about: 'You are a small alien a long way from home. Run through square and round tunnels, jump over the void, and don\'t trust the cracked tiles.', mode: 'dash' });
 })();

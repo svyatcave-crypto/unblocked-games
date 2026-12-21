@@ -87,6 +87,24 @@
       h('a', { class: 'btn main', href: '#/run-maker', onclick: () => d.close() }, 'Make a level'));
   }
 
+  // Every level in the main game that a player made: its name, its character and its number.
+  function directory() {
+    const list = h('ul', { class: 'directory' }, h('li', null, 'Loading…'));
+    const d = popup(entry().title + ' levels', h('p', null, 'Click one to play it, or type its number in Add-on levels.'), list);
+    d.classList.add('wide');
+    const face = raw => {
+      const cv = h('canvas', { width: 128, height: 128, 'aria-hidden': 'true' }), c = cv.getContext('2d'), hero = open({ hero: raw }).hero;
+      if (hero) R.drawHero(c, hero, 64, 120, 3.1, 0, true); else R.drawAlien(c, R.ALIENS[R.load().skin], 64, 118, 2.45, .6, false, true);
+      return [cv, hero ? hero.name : 'Your alien'];
+    };
+    d.attempt(async () => {
+      try {
+        online(); const rows = must(await db.from('run_levels').select('id,code,name,author,hero:data->hero').eq('status', 'added').order('added_at').order('id').limit(1000));
+        list.replaceChildren(...(rows.length ? rows.map(r => { const [cv, who] = face(r.hero); return h('li', null, h('button', { type: 'button', class: 'level-card', onclick: () => { d.close(); location.hash = '#/play/run/' + r.id; } }, cv, h('span', { class: 'level-text' }, h('b', null, r.name), r.author && h('span', null, 'by ' + r.author), h('span', null, 'Character: ' + who)), h('span', { class: 'level-no' }, r.code))); }) : [h('li', null, 'No levels here yet.')]));
+      } catch (e) { list.replaceChildren(); throw e; }
+    });
+  }
+
   const levelBox = now => h('input', { type: 'number', min: 1, max: 999999, required: true, value: String(now) });
   const readLevel = box => { const n = Math.round(+box.value); if (!(n >= 1 && n <= 999999)) throw new Error('Pick a level number, 1 or higher.'); return n; };
 
@@ -274,5 +292,5 @@
     return () => { if (stop) stop(); save(); };
   }
 
-  Object.assign(R, { open, loadInfo, loadLevel, queue, notify, addons, admin, checking, review, maker });
+  Object.assign(R, { open, loadInfo, loadLevel, queue, notify, directory, addons, admin, checking, review, maker });
 })();
