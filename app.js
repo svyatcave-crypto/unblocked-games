@@ -17,7 +17,7 @@
   // Draws the opening scene of a game as its picture.
   function cover(g) {
     const cv = h('canvas', { width: 480, height: 270, 'aria-hidden': 'true' }), c = cv.getContext('2d');
-    if (g.custom) { U.run.cover(c, 480, 270); return cv; }
+    if (g.custom) { (g.cover || U.run.cover)(c, 480, 270); return cv; }
     try {
       const run = new U.Game({ ...g, rules: { ...g.rules } }, 0), k = 270 / U.VH;
       // Show a little further in, where the level gets interesting.
@@ -125,7 +125,7 @@
       h('div', { class: 'play-info' }, h('div', null, h('h1', null, g.title), h('p', { class: 'by' }, 'by ' + (g.author || 'someone') + (g.pro ? ' (verified)' : '')), g.about && h('p', null, g.about)),
         h('div', { class: 'row' }, !g.custom && h('button', { type: 'button', class: 'btn main', onclick: openCopy }, canEdit ? 'Edit this game' : 'Remix it'),
           S.online && !g.starter && !g.local && !canEdit && !S.staff() && h('button', { type: 'button', class: 'btn', onclick: e => { const b = e.target; tryIt(async () => { await S.report(g.id); b.disabled = true; b.textContent = 'Reported'; U.toast('Thanks. An admin will look at it.'); }); } }, 'Report'))), staffRow));
-    leave = g.custom ? U.run.mount(stage, addon ? { level: addon.L, name: addon.name, by: addon.author, exit: S.staff() ? { label: 'All levels', go: () => { location.hash = '#/admin'; } } : { label: 'Leave this level', go: () => { location.hash = '#/play/run'; } } } : {}) : U.mountPlayer(stage, g, { exit: { label: 'All games', go: () => { location.hash = '#/'; } } });
+    leave = g.mountGame ? g.mountGame(stage) : g.custom ? U.run.mount(stage, addon ? { level: addon.L, name: addon.name, by: addon.author, exit: S.staff() ? { label: 'All levels', go: () => { location.hash = '#/admin'; } } : { label: 'Leave this level', go: () => { location.hash = '#/play/run'; } } } : {}) : U.mountPlayer(stage, g, { exit: { label: 'All games', go: () => { location.hash = '#/'; } } });
   }
 
   function newGame() {
