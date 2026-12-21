@@ -39,7 +39,7 @@
   }
   async function loadLevel(id) {
     online(); if (!/^[0-9a-f-]{36}$/.test(id)) return null;
-    const row = must(await db.from('run_levels').select('id,name,author,status,data').eq('id', id).maybeSingle());
+    const row = must(await db.rpc('open_run_level', { level_id: id }));
     return row && { ...row, L: open(row.data) };
   }
 
@@ -75,25 +75,16 @@
   const form = (go, ...kids) => h('form', { class: 'form', onsubmit: e => { e.preventDefault(); go(); } }, kids);
 
   function addons() {
-    const code = h('input', { inputmode: 'numeric', maxlength: 3, placeholder: '42', autocomplete: 'off', class: 'code' }), found = h('p', { role: 'status' }), list = h('ul', { class: 'addon-list' }, h('li', null, 'Loading…'));
-    const go = id => { d.close(); location.hash = '#/play/run/' + id; };
-    const d = popup('Add-on levels', h('p', null, 'Levels made by players and checked by an admin.'),
+    const code = h('input', { inputmode: 'numeric', maxlength: 3, placeholder: '42', autocomplete: 'off', class: 'code' });
+    const d = popup('Add-on levels', h('p', null, 'Got a code for a level? Type it in to play.'),
       form(() => d.attempt(async () => {
-        found.textContent = ''; online();
+        online();
         const c = code.value.trim(); if (!/^\d{2,3}$/.test(c)) throw new Error('A code is 2 numbers, like 07 or 42.');
         const r = must(await db.rpc('find_run_level', { level_code: c }));
-        if (!r) found.textContent = 'No level has that code.';
-        else if (r.status === 'waiting') found.textContent = '"' + r.name + '" is still waiting for an admin to check it. Try again later.';
-        else if (r.status === 'no') found.textContent = 'An admin looked at "' + r.name + '" and didn\'t add it. You can change it and send it again.';
-        else go(r.id);
-      }), h('label', null, 'Level code', h('div', { class: 'row' }, code, h('button', { class: 'btn main' }, 'Go')))), found,
-      list, h('a', { class: 'btn main', href: '#/run-maker', onclick: () => d.close() }, 'Make a level'));
-    d.attempt(async () => {
-      try {
-        online(); const rows = must(await db.from('run_levels').select('id,name,author').eq('status', 'added').order('created_at', { ascending: false }).limit(100));
-        list.replaceChildren(...(rows.length ? rows.map(r => h('li', null, h('button', { type: 'button', class: 'btn addon', onclick: () => go(r.id) }, h('b', null, r.name), r.author ? ' by ' + r.author : ''))) : [h('li', null, 'None yet. Yours could be the first!')]));
-      } catch (e) { list.replaceChildren(); throw e; }
-    });
+        if (!r) throw new Error('That code doesn\'t work.');
+        d.close(); location.hash = '#/play/run/' + r.id;
+      }), h('label', null, 'Level code', h('div', { class: 'row' }, code, h('button', { class: 'btn main' }, 'Go')))),
+      h('a', { class: 'btn main', href: '#/run-maker', onclick: () => d.close() }, 'Make a level'));
   }
 
   const levelBox = now => h('input', { type: 'number', min: 1, max: 999999, required: true, value: String(now) });
@@ -113,7 +104,7 @@
         Object.assign(entry(), next); d.close(); U.toast('Saved for everyone.'); dispatchEvent(new HashChangeEvent('hashchange'));
       }), h('h3', null, 'Title and description'), h('label', null, 'Title', title), h('label', null, 'What is it about?', about), h('button', { class: 'btn main' }, 'Save')),
       S.me.role === 'owner' && form(() => d.attempt(async () => { must(await db.rpc('set_checking_code', { secret: secret.value })); secret.value = ''; U.toast('Board checking code saved.'); d.close(); }), h('h3', null, 'Board checking code'), h('p', { class: 'small-text' }, 'Anyone who knows this code can skip levels. Setting a new one replaces the old one.'), h('label', null, 'New code', secret), h('button', { class: 'btn main' }, 'Save code')),
-      h('a', { class: 'btn', href: '#/admin', onclick: () => d.close() }, 'Check add-on levels'));
+      h('a', { class: 'btn', href: '#/admin', onclick: () => d.close() }, 'All levels in Run'));
   }
 
   function checking(game) {
@@ -145,14 +136,15 @@
   async function review(box) {
     box.replaceChildren(h('p', null, 'Loading…'));
     try {
-      const rows = must(await db.from('run_levels').select('id,code,name,author,status').neq('status', 'no').order('created_at').limit(500));
+      const rows = must(await db.from('run_levels').select('id,code,name,author,status,added_at').order('created_at').limit(1000));
       const act = (label, fn, main) => h('button', { type: 'button', class: 'btn small' + (main ? ' main' : ''), onclick: () => U.tryIt(async () => { if (await fn() === false) return; review(box); }) }, label);
-      const set = (r, status) => async () => { if (!must(await db.from('run_levels').update({ status }).eq('id', r.id).select('id')).length) throw new Error('That didn\'t save. Sign in again and retry.'); U.toast(status === 'added' ? '"' + r.name + '" is in the game now.' : 'Not added.'); };
+      const set = (r, status) => async () => { if (!must(await db.from('run_levels').update({ status }).eq('id', r.id).select('id')).length) throw new Error('That didn\'t save. Sign in again and retry.'); U.toast(status === 'added' ? '"' + r.name + '" is in the game now.' : 'Not in the main game. Its code still works.'); };
       const row = r => h('li', null, h('span', null, h('b', null, r.name), (r.author ? ' by ' + r.author : '') + ', code ' + r.code), h('div', { class: 'row' }, h('a', { class: 'btn small', href: '#/play/run/' + r.id }, 'Play'),
         act('Name it', () => rename(r)),
-        r.status === 'waiting' ? [act('Add it', set(r, 'added'), true), act('Say no', set(r, 'no'))] : act('Remove', async () => { if (!await U.ask('Remove this level?', '"' + r.name + '" will be gone for good.', 'Remove')) return false; must(await db.from('run_levels').delete().eq('id', r.id).select('id')); })));
-      const wait = rows.filter(r => r.status === 'waiting'), added = rows.filter(r => r.status === 'added');
-      box.replaceChildren(h('h3', null, 'Waiting for you'), h('ul', { class: 'people' }, wait.length ? wait.map(row) : h('li', null, 'Nothing to check.')), h('h3', null, 'In the game'), h('ul', { class: 'people' }, added.length ? added.map(row) : h('li', null, 'None yet.')));
+        r.status !== 'added' && act('Add it', set(r, 'added'), r.status === 'waiting'), r.status !== 'no' && act(r.status === 'waiting' ? 'Say no' : 'Take out', set(r, 'no')),
+        act('Delete', async () => { if (!await U.ask('Delete this level?', '"' + r.name + '" will be gone for good, and code ' + r.code + ' will stop working.', 'Delete')) return false; must(await db.from('run_levels').delete().eq('id', r.id).select('id')); })));
+      const wait = rows.filter(r => r.status === 'waiting'), added = rows.filter(r => r.status === 'added').sort((a, b) => a.added_at < b.added_at ? -1 : 1), no = rows.filter(r => r.status === 'no');
+      box.replaceChildren(h('h3', null, 'Waiting for you'), h('ul', { class: 'people' }, wait.length ? wait.map(row) : h('li', null, 'Nothing to check.')), h('h3', null, 'In the main game, in this order'), h('ul', { class: 'people' }, added.length ? added.map(row) : h('li', null, 'None yet.')), h('h3', null, 'You said no'), h('ul', { class: 'people' }, no.length ? no.map(row) : h('li', null, 'None.')));
     } catch (e) { box.replaceChildren(h('p', null, e.message)); }
   }
 
@@ -261,7 +253,7 @@
         try {
           const l = L(), code = must(await db.rpc('send_run_level', { name: m.name, author: m.author, level: { F: l.F, K: l.K, len: l.len, cells: l.cells, speed: l.speed, hue: l.hue, dark: l.dark, hero: l.hero || null }, maker_key: m.key }));
           m.sent.unshift({ code, name: m.name }); m.name = ''; save(); side(); d.close();
-          popup('Your code is', h('p', { class: 'big-code' }, code), h('p', null, 'Write it down! An admin will play your level. When they add it, open Run, click "Add-on levels" and type this code.'));
+          popup('Your code is', h('p', { class: 'big-code' }, code), h('p', null, 'Write it down! It works right now: open Run, click "Add-on levels" and type it in. Give it to your friends too. If an admin likes your level, it goes in the main game.'));
         } finally { go.disabled = false; }
       }), h('label', null, 'Name of the level', name), h('label', null, 'Made by', author), go));
     }

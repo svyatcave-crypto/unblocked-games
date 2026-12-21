@@ -123,7 +123,7 @@
       h('div', { class: 'play-info' }, h('div', null, h('h1', null, g.title), h('p', { class: 'by' }, 'by ' + (g.author || 'someone') + (g.pro ? ' (verified)' : '')), g.about && h('p', null, g.about)),
         h('div', { class: 'row' }, !g.custom && h('button', { type: 'button', class: 'btn main', onclick: openCopy }, canEdit ? 'Edit this game' : 'Remix it'),
           S.online && !g.starter && !g.local && !canEdit && !S.staff() && h('button', { type: 'button', class: 'btn', onclick: e => { const b = e.target; tryIt(async () => { await S.report(g.id); b.disabled = true; b.textContent = 'Reported'; U.toast('Thanks. An admin will look at it.'); }); } }, 'Report'))), staffRow));
-    leave = g.custom ? U.run.mount(stage, addon ? { level: addon.L, name: addon.name, by: addon.author, exit: addon.status === 'waiting' ? { label: 'Back to checking', go: () => { location.hash = '#/admin'; } } : { label: 'Leave this level', go: () => { location.hash = '#/play/run'; } } } : {}) : U.mountPlayer(stage, g, { exit: { label: 'All games', go: () => { location.hash = '#/'; } } });
+    leave = g.custom ? U.run.mount(stage, addon ? { level: addon.L, name: addon.name, by: addon.author, exit: S.staff() ? { label: 'All levels', go: () => { location.hash = '#/admin'; } } : { label: 'Leave this level', go: () => { location.hash = '#/play/run'; } } } : {}) : U.mountPlayer(stage, g, { exit: { label: 'All games', go: () => { location.hash = '#/'; } } });
   }
 
   function newGame() {
@@ -163,7 +163,7 @@
     main.replaceChildren(h('div', { class: 'page' }, h('h1', null, S.me.role === 'owner' ? 'Owner' : S.me.role === 'admin' ? 'Admin' : 'Not an admin'),
       h('div', { class: 'row' }, h('p', null, S.staff() ? 'Signed in' + (S.me.name ? ' as ' + S.me.name : '') + '. Your game maker has magic rules, giant levels and up to 30 levels.' : 'This account has no admin powers.'),
         h('button', { type: 'button', class: 'btn', onclick: () => tryIt(async () => { await S.signOut(); route(); }) }, 'Sign out')),
-      S.staff() && [h('h2', null, 'Hidden and reported games'), reported, h('h2', null, 'Add-on levels for ' + U.STARTERS.find(g => g.id === 'run').title), runLevels], S.me.role === 'owner' && [h('h2', null, 'Verified admins'), people]));
+      S.staff() && [h('h2', null, 'Hidden and reported games'), reported, h('h2', null, 'All levels in ' + U.STARTERS.find(g => g.id === 'run').title), runLevels], S.me.role === 'owner' && [h('h2', null, 'Verified admins'), people]));
     if (S.staff()) U.run.review(runLevels);
     if (S.staff()) S.list('', 0, 200).then(rows => {
       if (my !== visit) return;

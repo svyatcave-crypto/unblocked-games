@@ -163,3 +163,4 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--blue); } i
 .moves { margin-top: 8px; gap: 6px; flex-wrap: wrap; }
 .kinds-row { align-items: center; }
 .tile:has(.moves) { display: flex; flex-direction: column; } .tile:has(.moves) .tile-a { flex: 1; height: auto; min-height: 0; }
+.review .people li { flex-wrap: wrap; max-width: 640px; }
