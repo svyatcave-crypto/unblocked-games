@@ -29,6 +29,17 @@
       showColors(); if (first) show(); else copy(); document.body.append(d); d.showModal();
   };
 
+  // Draw and fill: takes the squares someone drew over, joins the ends, and gives back every square of the solid shape.
+  U.solid = path => {
+    const xs = path.map(p => p[0]), ys = path.map(p => p[1]), x0 = Math.min(...xs) - 1, y0 = Math.min(...ys) - 1, w = Math.max(...xs) - x0 + 2, hh = Math.max(...ys) - y0 + 2;
+    const mark = new Uint8Array(w * hh);   // 1 is the outline, 2 is outside it
+    path.forEach(([ax, ay], i) => { const [bx, by] = path[(i + 1) % path.length], n = Math.max(Math.abs(bx - ax), Math.abs(by - ay), 1); for (let k = 0; k <= n; k++) mark[(Math.round(ay + (by - ay) * k / n) - y0) * w + Math.round(ax + (bx - ax) * k / n) - x0] = 1; });
+    const todo = [[0, 0]];
+    while (todo.length) { const [x, y] = todo.pop(); if (x < 0 || y < 0 || x >= w || y >= hh || mark[y * w + x]) continue; mark[y * w + x] = 2; todo.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]); }
+    const out = []; mark.forEach((v, i) => { if (v !== 2) out.push([i % w + x0, Math.floor(i / w) + y0]); });
+    return out;
+  };
+
   function mountEditor(main, draft) {
     const g = draft.game, pro = S.staff() || !S.online, lim = pro ? S.LIMITS.pro : S.LIMITS.basic;
     let li = 0, piece = '#', tool = 'draw', dirty = false, saveTimer = 0, stopTest = null, dead = false;
@@ -75,6 +86,7 @@
         if (board.width !== W || board.height !== H) { board.width = W; board.height = H; }
         fit();
         U.drawMap(bc, g, l, true);
+        if (drag && drag.path) { bc.fillStyle = 'rgba(255,210,63,.6)'; for (const [x, y] of U.solid(drag.path)) bc.fillRect(x * T, y * T, T, T); }
         if (drag && drag.box) {
           const [x0, y0, x1, y1] = rect(drag); bc.fillStyle = 'rgba(255,210,63,.45)'; bc.strokeStyle = U.INK; bc.lineWidth = 2;
           bc.fillRect(x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T); bc.strokeRect(x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T);
@@ -112,17 +124,19 @@
         return changed();
       }
       drag = { ch, x0: x, y0: y, x, y, box: tool === 'box' && ch !== 'P' && e.button !== 2 };
-      if (!drag.box) edit(c => put(c, x, y, ch)); else paint();
+      if (tool === 'shape' && ch !== 'P') drag.path = [[x, y]];
+      if (!drag.box && !drag.path) edit(c => put(c, x, y, ch)); else paint();
     });
     board.addEventListener('pointermove', e => {
       if (!drag) return;
       if (drag.pan) { scroller.scrollLeft = drag.l - (e.clientX - drag.sx); scroller.scrollTop = drag.t - (e.clientY - drag.sy); return; }
       const [x, y] = at(e); if (x === drag.x && y === drag.y) return;
-      if (!drag.box) edit(c => line(drag.x, drag.y, x, y, (a, b) => put(c, a, b, drag.ch)));
+      if (drag.path) drag.path.push([x, y]); else if (!drag.box) edit(c => line(drag.x, drag.y, x, y, (a, b) => put(c, a, b, drag.ch)));
       drag.x = x; drag.y = y; paint();
     });
-    const drop = () => {
+    const drop = e => {
       const d = drag; drag = null; if (!d || d.pan) return;
+      if (d.path) { if (e.type === 'pointercancel') return paint(); edit(c => { for (const [x, y] of U.solid(d.path)) if (c[y * L().w + x] !== 'P') put(c, x, y, d.ch); }); }
       if (d.box) edit(c => { const [x0, y0, x1, y1] = rect(d); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) put(c, x, y, d.ch); });
       changed();
     };
@@ -138,8 +152,8 @@
       palette.replaceChildren(...groups.map(name => h('section', null, h('h3', null, name), h('div', { class: 'pieces' },
         U.TILES.filter(t => t.group === name && usable(t)).map(t => h('button', { type: 'button', class: 'piece', title: t.name, 'aria-label': t.name, 'aria-pressed': String(t.ch === piece && tool !== 'erase'), onclick: () => { piece = t.ch; if (tool === 'erase' || tool === 'move') tool = 'draw'; drawPalette(); } }, icon(t.ch)))))));
       const t = U.TILES.find(t => t.ch === piece);
-      tip.replaceChildren(h('b', null, t.name + '. '), t.tip + ' ', piece === 'm' || piece === 'v' ? '' : h('button', { type: 'button', class: 'link', onclick: () => drawArt(t) }, g.art[piece] ? 'Change your drawing' : 'Draw your own look'));
-      toolRow.replaceChildren(...[['draw', 'Draw'], ['box', 'Box'], ['fill', 'Fill'], ['erase', 'Delete'], ['move', 'Move']].map(([k, label]) => h('button', { type: 'button', class: 'btn small', 'aria-pressed': String(tool === k), onclick: () => { tool = k; board.style.cursor = k === 'move' ? 'grab' : 'crosshair'; drawPalette(); } }, label)), undoBtn, redoBtn);
+      tip.replaceChildren(h('b', null, t.name + '. '), tool === 'shape' ? 'Draw around a shape and let go. It fills up with this. ' : t.tip + ' ', piece === 'm' || piece === 'v' ? '' : h('button', { type: 'button', class: 'link', onclick: () => drawArt(t) }, g.art[piece] ? 'Change your drawing' : 'Draw your own look'));
+      toolRow.replaceChildren(...[['draw', 'Paint'], ['shape', 'Draw and fill'], ['box', 'Box'], ['fill', 'Fill'], ['erase', 'Delete'], ['move', 'Move']].map(([k, label]) => h('button', { type: 'button', class: 'btn small', 'aria-pressed': String(tool === k), onclick: () => { tool = k; board.style.cursor = k === 'move' ? 'grab' : 'crosshair'; drawPalette(); } }, label)), undoBtn, redoBtn);
     }
 
     /* ---------- levels ---------- */

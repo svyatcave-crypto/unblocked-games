@@ -39,20 +39,24 @@
 
   async function home(my) {
     const search = h('input', { type: 'search', placeholder: 'Find a game', 'aria-label': 'Find a game', maxlength: 40 });
-    tools.replaceChildren(search, h('a', { class: 'btn', href: '#/mine' }, 'My games'), h('a', { class: 'btn main', href: '#/new' }, 'Make a game'));
+    const normalTools = () => tools.replaceChildren(search, ...(S.staff() ? [h('button', { type: 'button', class: 'btn', onclick: () => tryIt(rearrange) }, 'Rearrange')] : []), h('a', { class: 'btn', href: '#/mine' }, 'My games'), h('a', { class: 'btn main', href: '#/new' }, 'Make a game'));
+    normalTools();
     const grid = h('ul', { class: 'grid' }), foot = h('div', { class: 'foot' });
     main.replaceChildren(h('h1', { class: 'sr' }, 'Games'), grid, foot);
-    let run = 0, got = 0;
+    let run = 0, got = 0, shown = [], saved = [];
     async function fill(more) {
       const turn = ++run, q = search.value.trim();
       const st = U.STARTERS.filter(g => (g.title + ' ' + g.about).toLowerCase().includes(q.toLowerCase()));
       if (!more) { got = 0; if (!q) grid.replaceChildren(...st.map(g => tile(g))); }
       foot.replaceChildren();
       try {
-        const rows = await S.list(q, got);
+        const [rows, ids] = await Promise.all([S.list(q, got), q || more ? saved : S.order().catch(() => [])]);
+        // Games an admin placed can be older than the first page of new ones.
+        const extra = q || more || rows.length < 40 ? [] : await S.some(ids.filter(id => /^[0-9a-f-]{36}$/.test(id) && !rows.some(g => g.id === id)).slice(0, 60)).catch(() => []);
         if (turn !== run || my !== visit) return;
-        if (more) grid.append(...rows.map(g => tile(g)));
-        else grid.replaceChildren(...mix(rows, st).map(g => tile(g)));
+        saved = ids;
+        if (more) { const next = rows.filter(g => !shown.some(s => s.id === g.id)); shown.push(...next); grid.append(...next.map(g => tile(g))); }
+        else { shown = q ? mix(rows, st) : sorted(mix([...rows, ...extra], st), ids); grid.replaceChildren(...shown.map(g => tile(g))); }
         got += rows.length;
         if (!grid.children.length) foot.append(note('No games called "' + q + '" yet.', h('a', { class: 'btn main', href: '#/new' }, 'Make it')));
         else if (S.online && rows.length === 40) foot.append(h('button', { type: 'button', class: 'btn', onclick: () => fill(true) }, 'Show more games'));
@@ -64,6 +68,31 @@
     }
     // New games first, with the first built-in game kept in the big spot.
     const mix = (rows, st) => [...st.slice(0, 1), ...rows, ...st.slice(1)];
+    // The admins' order comes first. Games they haven't placed yet go right after the big one.
+    function sorted(games, ids) {
+      const placed = ids.map(id => games.find(g => g.id === id)).filter(Boolean), rest = games.filter(g => !ids.includes(g.id));
+      return placed.length ? [...placed.slice(0, 1), ...rest, ...placed.slice(1)] : games;
+    }
+    async function rearrange() {
+      if (search.value) { search.value = ''; await fill(); if (my !== visit) return; }
+      run++; const list = [...shown];
+      foot.replaceChildren();
+      const done = () => { normalTools(); fill(); };
+      tools.replaceChildren(h('span', { class: 'saved' }, 'The first game gets the big spot.'), h('button', { type: 'button', class: 'btn', onclick: done }, 'Cancel'),
+        h('button', { type: 'button', class: 'btn main', onclick: () => tryIt(async () => { const now = list.map(g => g.id); await S.setOrder([...now, ...saved.filter(id => !now.includes(id))]); U.toast('Saved. Everyone sees this order now.'); if (my === visit) done(); }) }, 'Save order'));
+      const tiles = new Map(list.map(g => [g, null]));
+      const move = (g, to, label) => { const from = list.indexOf(g); list.splice(from, 1); list.splice(Math.max(0, Math.min(list.length, to(from))), 0, g); draw(); const b = [...tiles.get(g).querySelectorAll('button')].find(b => b.textContent === label && !b.disabled) || tiles.get(g).querySelector('button:not(:disabled)'); if (b) b.focus(); };
+      function draw() {
+        list.forEach((g, i) => {
+          let t = tiles.get(g);
+          if (!t) { t = tile(g, h('div', { class: 'row moves' })); t.querySelector('a').addEventListener('click', e => e.preventDefault()); tiles.set(g, t); }
+          const b = (label, to, off) => h('button', { type: 'button', class: 'btn small', disabled: off, 'aria-label': label + ': ' + g.title, onclick: () => move(g, to, label) }, label);
+          t.querySelector('.moves').replaceChildren(b('To front', () => 0, i === 0), b('Earlier', n => n - 1, i === 0), b('Later', n => n + 1, i === list.length - 1));
+        });
+        grid.replaceChildren(...list.map(g => tiles.get(g)));
+      }
+      draw();
+    }
     let wait; search.addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(() => fill(), 250); });
     await fill();
   }

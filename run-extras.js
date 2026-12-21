@@ -130,6 +130,17 @@
     }), h('label', null, 'Secret code', h('div', { class: 'row' }, code, h('button', { class: 'btn main' }, 'Check')))));
   }
 
+  // Resolves false when nothing changed.
+  const rename = r => new Promise(done => {
+    let ok = false; const name = h('input', { maxlength: 30, required: true, value: r.name });
+    const d = popup('Name this level', form(() => d.attempt(async () => {
+      if (!name.value.trim()) throw new Error('The level needs a name.');
+      if (!must(await db.from('run_levels').update({ name: name.value.trim() }).eq('id', r.id).select('id')).length) throw new Error('That didn\'t save. Sign in again and retry.');
+      ok = true; U.toast('Name saved.'); d.close();
+    }), h('label', null, 'Name', name), h('button', { class: 'btn main' }, 'Save')));
+    d.addEventListener('close', () => done(ok)); name.select();
+  });
+
   // The list on the Admin page.
   async function review(box) {
     box.replaceChildren(h('p', null, 'Loading…'));
@@ -138,6 +149,7 @@
       const act = (label, fn, main) => h('button', { type: 'button', class: 'btn small' + (main ? ' main' : ''), onclick: () => U.tryIt(async () => { if (await fn() === false) return; review(box); }) }, label);
       const set = (r, status) => async () => { if (!must(await db.from('run_levels').update({ status }).eq('id', r.id).select('id')).length) throw new Error('That didn\'t save. Sign in again and retry.'); U.toast(status === 'added' ? '"' + r.name + '" is in the game now.' : 'Not added.'); };
       const row = r => h('li', null, h('span', null, h('b', null, r.name), (r.author ? ' by ' + r.author : '') + ', code ' + r.code), h('div', { class: 'row' }, h('a', { class: 'btn small', href: '#/play/run/' + r.id }, 'Play'),
+        act('Name it', () => rename(r)),
         r.status === 'waiting' ? [act('Add it', set(r, 'added'), true), act('Say no', set(r, 'no'))] : act('Remove', async () => { if (!await U.ask('Remove this level?', '"' + r.name + '" will be gone for good.', 'Remove')) return false; must(await db.from('run_levels').delete().eq('id', r.id).select('id')); })));
       const wait = rows.filter(r => r.status === 'waiting'), added = rows.filter(r => r.status === 'added');
       box.replaceChildren(h('h3', null, 'Waiting for you'), h('ul', { class: 'people' }, wait.length ? wait.map(row) : h('li', null, 'Nothing to check.')), h('h3', null, 'In the game'), h('ul', { class: 'people' }, added.length ? added.map(row) : h('li', null, 'None yet.')));
@@ -150,7 +162,7 @@
 
   function maker(main) {
     const m = read(), CELL = 24, undo = [];
-    let piece = '1', down = null, stop = null, dead = false;
+    let piece = '1', shape = false, down = null, stop = null, dead = false;
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { U.toast('This browser is full, so your level isn\'t saved.'); } };
     const L = () => m.level, M = () => L().F * L().K, mark = () => JSON.stringify([L().F, L().K, L().cells, L().speed, L().hero ? L().hero.powers : 0]);
     const keep = () => { undo.push(JSON.stringify(L())); if (undo.length > 60) undo.shift(); };
@@ -174,6 +186,7 @@
       }
       if (K > 1) { c.fillStyle = '#fff'; for (let f = 1; f < L().F; f++) c.fillRect(f * K * CELL - 1, 0, 2, H); }
       c.fillStyle = '#fff'; c.font = '800 13px Nunito, sans-serif'; c.textAlign = 'center'; c.fillText('START', W / 2, H - 4 * CELL); c.fillStyle = '#14122b'; c.fillText('FINISH', W / 2, 4 * CELL);
+      if (down && down.path) { c.fillStyle = 'rgba(255,255,255,.6)'; for (const [x, y] of U.solid(down.path)) c.fillRect(x * CELL, (len - 1 - y) * CELL, CELL, CELL); }
       const sx = Math.floor(K / 2) * CELL + CELL / 2, sy = H - CELL - 6; c.fillStyle = '#7be05a'; c.beginPath(); c.arc(sx, sy, 8, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(sx, sy, 4, 0, 7); c.fill(); c.fillStyle = '#14122b'; c.beginPath(); c.arc(sx, sy, 2, 0, 7); c.fill();
     }
     const at = e => { const b = board.getBoundingClientRect(); return [Math.max(0, Math.min(M() - 1, Math.floor((e.clientX - b.left) / CELL))), Math.max(0, Math.min(L().len - 1, L().len - 1 - Math.floor((e.clientY - b.top) / CELL)))]; };
@@ -186,15 +199,28 @@
     board.addEventListener('pointerdown', e => {
       e.preventDefault(); board.setPointerCapture(e.pointerId);
       if (piece === 'move') { down = { pan: true, x: e.clientX, y: e.clientY, l: scroller.scrollLeft, t: scroller.scrollTop }; return; }
-      keep(); const [x, y] = at(e); down = { x, y, v: e.button === 2 ? '0' : piece }; dot(x, y, x, y, down.v);
+      const [x, y] = at(e); down = { x, y, v: e.button === 2 ? '0' : piece };
+      if (shape) { down.path = [[x, y]]; paint(); return; }
+      keep(); dot(x, y, x, y, down.v);
     });
-    board.addEventListener('pointermove', e => { if (!down) return; if (down.pan) { scroller.scrollLeft = down.l - e.clientX + down.x; scroller.scrollTop = down.t - e.clientY + down.y; return; } const [x, y] = at(e); if (x !== down.x || y !== down.y) { dot(down.x, down.y, x, y, down.v); down.x = x; down.y = y; } });
-    const up = () => { if (down && !down.pan) { save(); side(); } down = null; };
+    board.addEventListener('pointermove', e => { if (!down) return; if (down.pan) { scroller.scrollLeft = down.l - e.clientX + down.x; scroller.scrollTop = down.t - e.clientY + down.y; return; } const [x, y] = at(e); if (x !== down.x || y !== down.y) { if (down.path) { down.path.push([x, y]); paint(); } else dot(down.x, down.y, x, y, down.v); down.x = x; down.y = y; } });
+    const up = e => {
+      const d = down; down = null; if (!d || d.pan) return;
+      if (d.path) {
+        if (e.type === 'pointercancel') return paint();
+        keep(); const cells = L().cells.split(''); for (const [x, y] of U.solid(d.path)) if (y >= HEAD && y < L().len - TAIL) cells[y * M() + x] = d.v;
+        L().cells = cells.join(''); paint();
+      }
+      save(); side();
+    };
     board.addEventListener('pointerup', up); board.addEventListener('pointercancel', up);
 
-    const tools = h('div', { class: 'tools', role: 'group', 'aria-label': 'Pieces' }), panel = h('div', { class: 'panel' });
+    const tools = h('div', { class: 'tools', role: 'group', 'aria-label': 'Pieces' }), panel = h('div', { class: 'panel' }), kinds = h('div', { class: 'tools kinds-row', role: 'group', 'aria-label': 'Tunnel shape' });
+    const shapeNow = () => Object.keys(SHAPES).find(k => SHAPES[k].F === L().F && SHAPES[k].K === L().K) || 'square';
     function bar() {
+      kinds.replaceChildren(h('b', null, 'Tunnel type'), ...Object.entries(SHAPES).map(([k, s]) => h('button', { type: 'button', class: 'btn small', 'aria-pressed': String(shapeNow() === k), onclick: () => { if (shapeNow() !== k) reshape(k, L().len); } }, s.name)));
       tools.replaceChildren(...[...PIECES, ['move', 'Move the map', null]].map(([k, n, col]) => h('button', { type: 'button', class: 'btn small', 'aria-pressed': String(piece === k), onclick: () => { piece = k; bar(); } }, col && h('span', { class: 'chip', style: 'background:' + col }), n)),
+        h('button', { type: 'button', class: 'btn small', 'aria-pressed': String(shape), title: 'Draw around a shape and it fills up', onclick: () => { shape = !shape; if (shape && piece === 'move') piece = '1'; bar(); } }, 'Draw and fill'),
         h('button', { type: 'button', class: 'btn small', onclick: () => { if (undo.length) { m.level = JSON.parse(undo.pop()); save(); all(); } } }, 'Undo'));
     }
     function reshape(shape, len) {
@@ -204,9 +230,9 @@
     }
     const pick = (label, value, opts, go) => h('label', null, label, h('select', { onchange: e => go(e.target.value) }, opts.map(([v, n]) => h('option', { value: String(v), selected: String(v) === String(value) }, n))));
     function side() {
-      const l = L(), shape = Object.keys(SHAPES).find(k => SHAPES[k].F === l.F && SHAPES[k].K === l.K) || 'square', beat = m.beaten === mark();
+      const l = L(), beat = m.beaten === mark();
       panel.replaceChildren(h('section', null, h('h3', null, 'The tunnel'),
-        pick('Shape', shape, Object.entries(SHAPES).map(([k, s]) => [k, s.name]), v => reshape(v, l.len)), pick('Length', l.len, LENGTHS, v => reshape(shape, +v)),
+        pick('Length', l.len, LENGTHS, v => reshape(shapeNow(), +v)),
         pick('Speed', l.speed, SPEEDS, v => { l.speed = +v; save(); side(); }), pick('Color', l.hue, [[230, 'Blue'], [275, 'Purple'], [330, 'Pink'], [5, 'Red'], [28, 'Orange'], [140, 'Green'], [185, 'Teal']], v => { l.hue = +v; save(); }),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: l.dark, onchange: e => { l.dark = e.target.checked; save(); } }), 'Lights out')),
         heroPart(),
@@ -239,7 +265,7 @@
         } finally { go.disabled = false; }
       }), h('label', null, 'Name of the level', name), h('label', null, 'Made by', author), go));
     }
-    const work = h('div', { class: 'work run-work' }, h('div', { class: 'middle' }, tools, h('p', { class: 'tip' }, 'This is the tunnel cut open and laid flat. You run from the bottom to the top. The left and right edges join up. Made a mistake? Pick Delete and click it.'), scroller), h('aside', { class: 'right', 'aria-label': 'Settings' }, panel)), test = h('div', { class: 'testing', hidden: true });
+    const work = h('div', { class: 'work run-work' }, h('div', { class: 'middle' }, kinds, tools, h('p', { class: 'tip' }, 'This is the tunnel cut open and laid flat. You run from the bottom to the top. The left and right edges join up. For big shapes, turn on Draw and fill, then draw around the shape. Made a mistake? Pick Delete and click it.'), scroller), h('aside', { class: 'right', 'aria-label': 'Settings' }, panel)), test = h('div', { class: 'testing', hidden: true });
     const testBtn = h('button', { type: 'button', class: 'btn main', onclick: () => stop ? back() : go() }, 'Test it');
     function back() { stop(); stop = null; test.replaceChildren(); test.hidden = true; work.hidden = false; testBtn.textContent = 'Test it'; side(); }
     function go() {

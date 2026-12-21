@@ -72,6 +72,10 @@
     if (s) q = q.ilike('title', '%' + s + '%');
     return must(await q).map(fromRow);
   }
+  // The front page order admins picked, as a list of game ids.
+  async function order() { if (!db) return []; const row = must(await db.from('site_order').select('ids').maybeSingle()); return row ? row.ids : []; }
+  async function setOrder(ids) { if (!must(await db.from('site_order').update({ ids: ids.slice(0, 500) }).eq('id', true).select('id')).length) throw new Error('That didn\'t save. Sign in again and retry.'); }
+  async function some(ids) { return ids.length ? must(await db.from('games').select(LIST).in('id', ids)).map(fromRow) : []; }
   async function load(id) {
     const st = U.STARTERS.find(g => g.id === id);
     if (st) return st;
@@ -123,5 +127,5 @@
     return data;
   }
 
-  Object.assign(U, { store: { db, online: !!db, me, staff, LIMITS, clean, problems, drafts, getDraft, saveDraft, newDraft, dropDraft, list, load, publish, unpublish, report, setHidden, remove, loadMe, signIn, signOut, accounts } });
+  Object.assign(U, { store: { db, online: !!db, me, staff, LIMITS, clean, problems, drafts, getDraft, saveDraft, newDraft, dropDraft, list, order, setOrder, some, load, publish, unpublish, report, setHidden, remove, loadMe, signIn, signOut, accounts } });
 })();

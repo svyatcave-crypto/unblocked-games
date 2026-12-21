@@ -391,7 +391,7 @@
         over.replaceChildren(h('div', { class: 'over-in' }, h('h2', null, opts.name), opts.by && h('p', null, 'by ' + opts.by), own.hero && h('p', null, heroText(own.hero)), h('div', { class: 'row' }, btn(going ? 'Keep running' : 'Run', play, true), !own.hero && btn('Pick your alien', skins), opts.exit && btn(opts.exit.label, opts.exit.go))));
         over.hidden = false; over.querySelector('button').focus({ preventScroll: true }); return;
       }
-      over.replaceChildren(h('div', { class: 'over-in' }, h('h2', { class: 'run-title' }, U.STARTERS.find(g => g.id === 'run').title), h('p', null, going ? 'Paused.' : 'The way home is long. Don\'t look down.'),
+      over.replaceChildren(h('div', { class: 'over-in' }, h('h2', { class: 'run-title' }, U.STARTERS.find(g => g.id === 'run').title), h('p', null, going ? (cur || save.level <= LAST ? 'Paused. You are on level ' + game.level() + '.' : 'Paused.') : 'The way home is long. Don\'t look down.'),
         h('div', { class: 'row' }, btn(going || save.level > 1 ? 'Keep running' : 'Run', resume, true), btn('Pick your alien', skins), (going || save.level > 1) && btn('Start over', async () => { if (await U.ask('Start from the beginning?', 'You go back to the first tunnel. You keep your gems and aliens.', 'Start over')) { save.level = 1; save.done = []; store(); going = true; next(); } })),
         h('div', { class: 'row' }, btn('Add-on levels', () => U.run.addons()), btn('Board checking', () => U.run.checking(game)), btn('Admin', () => U.run.admin(game)))));
       over.hidden = false; over.querySelector('button').focus({ preventScroll: true });
