@@ -183,6 +183,9 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--blue); } i
 .scores.shop { max-height: 260px; min-width: min(460px, 84vw); }
 .scores.shop li > span:first-of-type { display: grid; gap: 2px; }
 .scores.shop small { opacity: .85; font-size: .8rem; }
+.pad-both { flex: 1; display: flex; justify-content: space-between; } .pad-both[hidden] { display: none; } .alien.shelf { cursor: default; } .shelf-list .alien { width: 92px; padding: 2px; } .shelf-list .alien canvas { width: 54px; height: 54px; } .shelf-list b { font-size: .82rem; line-height: 1.15; } .shelf-list span { font-size: .76rem; } .over .squish-new { color: var(--ink); margin: 0; }
+@media (max-width: 620px) { .squish-over { bottom: auto; min-height: 100%; z-index: 3; background: rgba(45, 30, 80, .93); } .squish-over .run-title { font-size: 2.6rem; } .shelf-list .alien { width: 74px; } }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } .dialog .chips .btn { min-height: 32px; padding: 3px 10px; font-size: .88rem; } .dialog .chips ~ h3 { margin-top: 14px; } .sq-top { display: flex; flex-wrap: wrap; gap: 14px; } .sq-top > div { flex: 1; min-width: 230px; } .sq-view, .sq-shape { width: 100%; height: auto; border-radius: 10px; background: #ffe3ee; touch-action: none; cursor: pointer; } .sq-shape { background: var(--soft); cursor: crosshair; } .sq-bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; } .dialog .sq-bars input[type=range] { padding: 0; } .sq-mine { display: flex; flex-wrap: wrap; gap: 8px; } .sq-mine canvas { width: 54px; height: 44px; } .dialog .sq-mine .btn { min-height: 54px; gap: 6px; }
 .say.moto-say { bottom: auto; top: 14%; }
 .track-top, .track-find { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; } .dialog .track-find { display: flex; }
 .dialog input.track-code { width: 100px; text-align: center; font-size: 1.1rem; }
