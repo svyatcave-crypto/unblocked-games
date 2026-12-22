@@ -179,7 +179,7 @@ language plpgsql security definer set search_path = '' as $$
 declare person text; address text := private.visitor(); came integer := 0; won integer := 0;
 begin
   if browser is null or browser !~ '^[0-9a-f]{32}$' or game_id is null then return; end if;
-  if game_id not in ('run', 'bolts', 'bolt-rush', 'moto-hills', 'squish-drive', 'coin-canyon', 'monster-king', 'midnight-dash', 'gem-vault', 'bat-wings', 'snack-thief')
+  if game_id not in ('run', 'bolts', 'bolt-rush', 'moto-hills', 'race', 'squish-drive', 'coin-canyon', 'monster-king', 'midnight-dash', 'gem-vault', 'bat-wings', 'snack-thief')
     and not exists (select 1 from public.games g where g.id::text = game_id and not g.hidden)
     and not exists (select 1 from public.uploads u where 'u-' || u.id::text = game_id and u.status = 'live') then return; end if;
   person := private.hash(browser);
