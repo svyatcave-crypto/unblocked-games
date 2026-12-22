@@ -89,6 +89,7 @@
       if (!won) return card(run.why, 'So close. Give it another go.', button('Try again', () => begin(index)), exit());
       const score = total + run.score;
       if (more && !opts.once) return card('Level ' + (index + 1) + ' done!', 'Score so far: ' + score, button('Next level', () => { total = score; begin(index + 1); }), exit());
+      if (U.won && !opts.once) U.won();
       card('You win!', 'Final score: ' + score, button('Play again', () => { total = 0; begin(opts.level || 0); }), exit());
     }
     function frame(now) {

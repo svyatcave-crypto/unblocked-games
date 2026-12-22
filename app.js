@@ -52,13 +52,13 @@
       if (!more) { got = 0; if (!q) grid.replaceChildren(...st.map(g => tile(g))); }
       foot.replaceChildren();
       try {
-        const [rows, ids] = await Promise.all([S.list(q, got), q || more ? saved : S.order().catch(() => [])]);
+        const [rows, ids, ups] = await Promise.all([S.list(q, got), q || more ? saved : S.order().catch(() => []), more ? [] : U.uploads.list(q).catch(() => [])]);
         // Games an admin placed can be older than the first page of new ones.
         const extra = q || more || rows.length < 40 ? [] : await S.some(ids.filter(id => /^[0-9a-f-]{36}$/.test(id) && !rows.some(g => g.id === id)).slice(0, 60)).catch(() => []);
         if (turn !== run || my !== visit) return;
         saved = ids;
         if (more) { const next = rows.filter(g => !shown.some(s => s.id === g.id)); shown.push(...next); grid.append(...next.map(g => tile(g))); }
-        else { shown = q ? mix(rows, st) : sorted(mix([...rows, ...extra], st), ids); grid.replaceChildren(...shown.map(g => tile(g))); }
+        else { shown = q ? mix([...ups, ...rows], st) : sorted(mix([...ups, ...rows, ...extra], st), ids); grid.replaceChildren(...shown.map(g => tile(g))); }
         got += rows.length;
         if (!grid.children.length) foot.append(note('No games called "' + q + '" yet.', h('a', { class: 'btn main', href: '#/new' }, 'Make it')));
         else if (S.online && rows.length === 40) foot.append(h('button', { type: 'button', class: 'btn', onclick: () => fill(true) }, 'Show more games'));
@@ -102,12 +102,13 @@
   async function play(my, id, extra) {
     backBar('All games', '#/');
     main.replaceChildren(h('p', { class: 'loading' }, 'Loading the game…'));
-    const [g, addon] = await Promise.all([S.load(id), id === 'run' && extra ? U.run.loadLevel(extra) : null]);
+    const [g, addon] = await Promise.all([/^u-/.test(id) ? U.uploads.load(id.slice(2)) : S.load(id), id === 'run' && extra ? U.run.loadLevel(extra) : null]);
+    U.won = null;
     if (my !== visit) return;
     if (extra && id === 'run' && !addon) return main.replaceChildren(note('That level isn\'t here any more.', h('a', { class: 'btn main', href: '#/play/run' }, 'Play Run')));
     if (!g) return main.replaceChildren(note('That game isn\'t here any more.', h('a', { class: 'btn main', href: '#/' }, 'See all games')));
     document.title = g.title + ' | Unblocked Games';
-    const stage = h('div'), own = S.drafts().find(d => d.id === id || d.cloudId === id), canEdit = own || (S.me.id && (g.owner === S.me.id || S.me.role === 'owner'));
+    const stage = h('div'), moreBox = h('section', { class: 'more' }), own = S.drafts().find(d => d.id === id || d.cloudId === id), canEdit = own || (S.me.id && (g.owner === S.me.id || S.me.role === 'owner'));
     const openCopy = async () => {
       let d = own;
       if (!d) {
@@ -117,14 +118,15 @@
       }
       location.hash = '#/make/' + d.id;
     };
-    const staffRow = S.staff() && !g.starter && !g.local && h('div', { class: 'row staff' },
+    const staffRow = S.staff() && g.upload ? U.uploads.staffRow(g, gone => { if (gone) location.hash = '#/'; else route(); }) : S.staff() && !g.starter && !g.local && h('div', { class: 'row staff' },
       h('span', null, g.hidden ? 'Hidden from everyone but admins.' : 'Everyone can see this.', g.reports ? ' Reported ' + g.reports + ' times.' : ''),
       h('button', { type: 'button', class: 'btn small', onclick: () => tryIt(async () => { await S.setHidden(g.id, !g.hidden); U.toast(g.hidden ? 'Game is back on the list.' : 'Game hidden.'); route(); }) }, g.hidden ? 'Show it' : 'Hide it'),
       h('button', { type: 'button', class: 'btn small', onclick: () => tryIt(async () => { if (!await U.ask('Delete this game?', '"' + g.title + '" will be gone for good.', 'Delete it')) return; await S.remove(g.id); U.toast('Game deleted.'); location.hash = '#/'; }) }, 'Delete'));
     main.replaceChildren(h('div', { class: 'play' }, stage,
       h('div', { class: 'play-info' }, h('div', null, h('h1', null, g.title), h('p', { class: 'by' }, 'by ' + (g.author || 'someone') + (g.pro ? ' (verified)' : '')), g.about && h('p', null, g.about)),
         h('div', { class: 'row' }, !g.custom && h('button', { type: 'button', class: 'btn main', onclick: openCopy }, canEdit ? 'Edit this game' : 'Remix it'),
-          S.online && !g.starter && !g.local && !canEdit && !S.staff() && h('button', { type: 'button', class: 'btn', onclick: e => { const b = e.target; tryIt(async () => { await S.report(g.id); b.disabled = true; b.textContent = 'Reported'; U.toast('Thanks. An admin will look at it.'); }); } }, 'Report'))), staffRow));
+          S.online && !g.starter && !g.upload && !g.local && !canEdit && !S.staff() && h('button', { type: 'button', class: 'btn', onclick: e => { const b = e.target; tryIt(async () => { await S.report(g.id); b.disabled = true; b.textContent = 'Reported'; U.toast('Thanks. An admin will look at it.'); }); } }, 'Report'))), staffRow, moreBox));
+    if (!addon) U.won = U.more(moreBox, g);
     leave = g.mountGame ? g.mountGame(stage) : g.custom ? U.run.mount(stage, addon ? { level: addon.L, name: addon.name, by: addon.author, exit: S.staff() ? { label: 'All levels', go: () => { location.hash = '#/admin'; } } : { label: 'Leave this level', go: () => { location.hash = '#/play/run'; } } } : {}) : U.mountPlayer(stage, g, { exit: { label: 'All games', go: () => { location.hash = '#/'; } } });
   }
 
@@ -135,7 +137,7 @@
       h('ul', { class: 'kinds' }, Object.keys(U.MODES).map(mode => {
         const g = S.clean({ mode, hero: { jump: 'cat', maze: 'ninja', dash: 'robot', fly: 'ghost' }[mode], color: { jump: '#ff8a3c', maze: '#e8433f', dash: '#4fd6e0', fly: '#c9b6ff' }[mode], rules: { hearts: mode === 'dash' || mode === 'fly' ? 0 : 3, music: mode === 'dash' ? 'action' : mode === 'fly' ? 'spooky' : 'happy' } });
         return h('li', null, h('button', { type: 'button', class: 'kind', onclick: () => { const d = S.newDraft(g); if (S.saveDraft(d)) location.hash = '#/make/' + d.id; else U.toast('This browser won\'t let the site save games.'); } }, cover(g), h('span', { class: 'tile-t' }, U.MODES[mode].name), h('span', { class: 'tile-s' }, pics[mode])));
-      }))));
+      })), h('section', { class: 'upload-more' }, h('h2', null, 'Made a game somewhere else?'), h('p', null, 'You can put bigger games here too, like ones you made on another site.'), h('a', { class: 'btn main', href: '#/upload' }, 'Upload a game from a different site'))));
   }
 
   function mine() {
@@ -161,12 +163,12 @@
         h('form', { class: 'form', onsubmit: e => { e.preventDefault(); tryIt(async () => { await S.signIn(email.value, pass.value); route(); }); } },
           h('label', null, 'Email', email), h('label', null, 'Password', pass), h('button', { class: 'btn main' }, 'Sign in'))));
     }
-    const runLevels = h('div', { class: 'review' }), people = h('div'), reported = h('ul', { class: 'kinds' });
+    const uploaded = h('div', { class: 'review' }), runLevels = h('div', { class: 'review' }), people = h('div'), reported = h('ul', { class: 'kinds' });
     main.replaceChildren(h('div', { class: 'page' }, h('h1', null, S.me.role === 'owner' ? 'Owner' : S.me.role === 'admin' ? 'Admin' : 'Not an admin'),
       h('div', { class: 'row' }, h('p', null, S.staff() ? 'Signed in' + (S.me.name ? ' as ' + S.me.name : '') + '. Your game maker has magic rules, giant levels and up to 30 levels.' : 'This account has no admin powers.'),
         h('button', { type: 'button', class: 'btn', onclick: () => tryIt(async () => { await S.signOut(); route(); }) }, 'Sign out')),
-      S.staff() && [h('h2', null, 'Hidden and reported games'), reported, h('h2', null, 'All levels in ' + U.STARTERS.find(g => g.id === 'run').title), runLevels], S.me.role === 'owner' && [h('h2', null, 'Verified admins'), people]));
-    if (S.staff()) U.run.review(runLevels);
+      S.staff() && [h('h2', null, 'Uploaded games'), uploaded, h('h2', null, 'Hidden and reported games'), reported, h('h2', null, 'All levels in ' + U.STARTERS.find(g => g.id === 'run').title), runLevels], S.me.role === 'owner' && [h('h2', null, 'Verified admins'), people]));
+    if (S.staff()) { U.run.review(runLevels); U.uploads.review(uploaded); }
     if (S.staff()) S.list('', 0, 200).then(rows => {
       if (my !== visit) return;
       const bad = rows.filter(g => g.hidden || g.reports);
@@ -193,7 +195,7 @@
 
   async function route() {
     const my = ++visit;
-    if (leave) { leave(); leave = null; }
+    if (leave) { leave(); leave = null; } U.won = null;
     document.querySelectorAll('dialog').forEach(d => d.close());
     document.title = 'Unblocked Games';
     const [, page, id, extra] = location.hash.split('/');
@@ -203,6 +205,7 @@
       if (page === 'play') await play(my, id, extra);
       else if (page === 'run-maker') leave = U.run.maker(main);
       else if (page === 'new') newGame();
+      else if (page === 'upload') { backBar('Make a game', '#/new'); leave = U.uploads.page(main); }
       else if (page === 'mine') mine();
       else if (page === 'admin') admin(my);
       else if (page === 'make') {

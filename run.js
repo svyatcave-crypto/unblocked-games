@@ -393,7 +393,7 @@
         const got = ALIENS.find(a => a.cost > had && a.cost <= save.gems);
         if (got) U.toast('New alien unlocked: ' + got.name + '! Pause to pick it.');
       }
-      if (cur) save.done.push(cur.id); else save.level++;
+      if (cur) save.done.push(cur.id); else if (++save.level > LAST && U.won) U.won();
       store(); if (save.level > LAST) next(); else begin(true);
     }
     const btn = (label, go, main) => h('button', { type: 'button', class: 'btn' + (main ? ' main' : ''), onclick: go }, label);

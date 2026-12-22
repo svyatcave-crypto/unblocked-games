@@ -217,7 +217,7 @@
     async function escape() {
       won = true; ended = performance.now(); held = null; side = 0;
       const door = walls[0].panels[0]; door.off = true; loose.push({ type: 'panel', p: door, side: 0, y: 0, vy: -2, a: 0, vr: .02 });
-      noise.win(); shake = 12;
+      noise.win(); shake = 12; if (U.won) U.won();
       const stopped = start && start.then(() => runId && S.db.rpc('stop_bolts', { run_id: runId })).catch(() => { });
       const mine = ended - started;
       if (!best || mine < best) { best = mine; try { localStorage.setItem(BEST_KEY, String(Math.round(mine))); } catch { } }
@@ -249,7 +249,7 @@
       try { const r = await S.db.rpc('bolts_board'); if (r.error) throw r.error; rows = r.data || []; }
       catch { if (!dead) card(h('h2', null, 'Fastest escapes'), h('p', null, 'The leaderboard didn\'t load. Check your internet.'), h('div', { class: 'row' }, btn('Back', menu, true))); return; }
       if (dead) return;
-      const list = rows.length ? h('ol', { class: 'board' }, rows.map((r, i) => h('li', { class: me && r.name.toLowerCase() === me.toLowerCase() ? 'me' : '' }, h('b', null, (i + 1) + '.'), h('span', null, r.name), h('span', null, clock(r.ms)))))
+      const list = rows.length ? h('ol', { class: 'scores' }, rows.map((r, i) => h('li', { class: me && r.name.toLowerCase() === me.toLowerCase() ? 'me' : '' }, h('b', null, (i + 1) + '.'), h('span', null, r.name), h('span', null, clock(r.ms)))))
         : h('p', null, 'Nobody has escaped yet. You could be first!');
       card(h('h2', null, 'Fastest escapes'), myMs ? h('p', null, 'Your time: ' + clock(myMs)) : null, list,
         h('div', { class: 'row' }, btn('Play', begin, true), btn('Back', menu), S.staff() && btn('Remove a time', removeTimes)));
@@ -259,7 +259,7 @@
       if (dead) return;
       if (r.error) return U.toast(r.error.message);
       card(h('h2', null, 'Remove a time'), h('p', null, 'For rude names or cheaters.'),
-        h('ul', { class: 'board' }, r.data.map(t => h('li', null, h('span', null, t.name), h('span', null, clock(t.ms)), h('button', { type: 'button', class: 'btn small', onclick: async () => {
+        h('ul', { class: 'scores' }, r.data.map(t => h('li', null, h('span', null, t.name), h('span', null, clock(t.ms)), h('button', { type: 'button', class: 'btn small', onclick: async () => {
           if (!await U.ask('Remove this time?', '"' + t.name + '" ' + clock(t.ms) + ' will be gone for good.', 'Remove it')) return;
           const d = await S.db.from('bolts_times').delete().eq('id', t.id).select('id');
           if (d.error || !d.data.length) return U.toast('That didn\'t work. Sign in again and retry.');
