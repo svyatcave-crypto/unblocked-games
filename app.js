@@ -107,7 +107,7 @@
     if (my !== visit) return;
     if (extra && id === 'run' && !addon) return main.replaceChildren(note('That level isn\'t here any more.', h('a', { class: 'btn main', href: '#/play/run' }, 'Play Run')));
     if (!g) return main.replaceChildren(note('That game isn\'t here any more.', h('a', { class: 'btn main', href: '#/' }, 'See all games')));
-    document.title = g.title + ' | Unblocked Games';
+    document.title = g.title + ' | Dreamo Games';
     const stage = h('div'), moreBox = h('section', { class: 'more' }), own = S.drafts().find(d => d.id === id || d.cloudId === id), canEdit = own || (S.me.id && (g.owner === S.me.id || S.me.role === 'owner'));
     const openCopy = async () => {
       let d = own;
@@ -197,7 +197,7 @@
     const my = ++visit;
     if (leave) { leave(); leave = null; } U.won = null;
     document.querySelectorAll('dialog').forEach(d => d.close());
-    document.title = 'Unblocked Games';
+    document.title = 'Dreamo Games';
     const [, page, id, extra] = location.hash.split('/');
     document.body.className = page === 'run-maker' ? 'on-make' : 'on-' + (page || 'home');
     scrollTo(0, 0);

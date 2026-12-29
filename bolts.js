@@ -351,5 +351,5 @@
   }
 
   U.bolts = { mount, cover, room, KINDS, TOOLS };
-  U.STARTERS.splice(1, 0, { id: 'bolts', custom: true, mountGame: mount, cover, kind: 'Escape room', starter: true, title: 'Bolts', author: 'Unblocked Games', about: 'You are locked in a room full of bolts. Find the tools, unscrew every single one and escape. Can you get on the leaderboard?', mode: 'maze' });
+  U.STARTERS.splice(1, 0, { id: 'bolts', custom: true, mountGame: mount, cover, kind: 'Escape room', starter: true, title: 'Bolts', author: 'Dreamo Games', about: 'You are locked in a room full of bolts. Find the tools, unscrew every single one and escape. Can you get on the leaderboard?', mode: 'maze' });
 })();

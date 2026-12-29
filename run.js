@@ -474,5 +474,5 @@
   }
 
   U.run = { mount: mountRun, cover: runCover, load, LAST, makeLevel, widen, addGems, Run, ALIENS, POWERS, drawAlien, drawHero };
-  U.STARTERS.unshift({ id: 'run', custom: true, showLevels: () => U.run.directory(), kind: 'Tunnel runner', starter: true, title: 'Run', author: 'Unblocked Games', about: 'You are a small alien a long way from home. Run through square and round tunnels, jump over the void, and don\'t trust the cracked tiles.', mode: 'dash' });
+  U.STARTERS.unshift({ id: 'run', custom: true, showLevels: () => U.run.directory(), kind: 'Tunnel runner', starter: true, title: 'Run', author: 'Dreamo Games', about: 'You are a small alien a long way from home. Run through square and round tunnels, jump over the void, and don\'t trust the cracked tiles.', mode: 'dash' });
 })();

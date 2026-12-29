@@ -8,7 +8,7 @@
     return { w, h, theme, hint, cells: g.join(''), magic: magic || [] };
   }
   const rules = o => ({ goal: 'flag', hearts: 3, time: 0, speed: 1, gravity: 1, shoot: false, doubleJump: false, music: 'happy', ...o });
-  const game = (id, title, about, o, levels) => ({ id, title, about, author: 'Unblocked Games', starter: true, hero: 'block', color: '#ff5d3c', art: {}, ...o, rules: rules(o.rules), levels });
+  const game = (id, title, about, o, levels) => ({ id, title, about, author: 'Dreamo Games', starter: true, hero: 'block', color: '#ff5d3c', art: {}, ...o, rules: rules(o.rules), levels });
   const box = (w, h) => [['#', 0, 0, w, 1], ['#', 0, h - 1, w, 1], ['#', 0, 0, 1, h], ['#', w - 1, 0, 1, h]];
 
   const canyon = game('coin-canyon', 'Coin Canyon', 'Three levels of running, stomping and bouncing. Grab every coin on the way.',

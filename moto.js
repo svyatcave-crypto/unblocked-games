@@ -391,5 +391,5 @@
   }
 
   U.moto = { drawWorld, drawBike, groundAt, mount, cover, World, TRACKS, BIKES };
-  U.STARTERS.splice(3, 0, { id: 'moto-hills', custom: true, mountGame: mount, cover, kind: 'Motorcycle', starter: true, title: 'Moto Hills', author: 'Unblocked Games', about: 'Ride your motorcycle over the hills. Jump spinning wheels, spikes and pits, do backflips, and grab the checkpoints.', mode: 'jump' });
+  U.STARTERS.splice(3, 0, { id: 'moto-hills', custom: true, mountGame: mount, cover, kind: 'Motorcycle', starter: true, title: 'Moto Hills', author: 'Dreamo Games', about: 'Ride your motorcycle over the hills. Jump spinning wheels, spikes and pits, do backflips, and grab the checkpoints.', mode: 'jump' });
 })();

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Log in with Dreamo Games</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top"><a class="brand" href="./">Dreamo Games</a></header>
+  <main><div class="page narrow" id="page"><p role="status">Loading</p></div></main>
+
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"
+    integrity="sha256-zWssIBVNVpoGsY8+c0k9sOLVmyrkTdgxegRqhhPKUkY=" crossorigin="anonymous"></script>
+  <script>
+    // Another website (like Dreamer Network) sends people here to log in with their Dreamo Games account.
+    (() => {
+      const page = document.getElementById('page');
+      const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+      const show = (...kids) => page.replaceChildren(...kids);
+      const stop = (title, text) => show(el('h1', { textContent: title }), el('p', { textContent: text }));
+
+      // Never work inside another page's frame, so nobody can trick a person into pressing Continue.
+      if (window.top !== window.self) return stop('Open this page by itself', 'It does not work inside another website.');
+      const id = new URLSearchParams(location.search).get('authorization_id');
+      if (!id) return stop('Nothing to do here', 'This page only works when another website sends you to it.');
+      if (!window.supabase) return stop("This page didn't load", 'Check your internet and refresh the page.');
+
+      const cfg = window.UG_CONFIG;
+      const db = window.supabase.createClient(cfg.url, cfg.publishableKey);
+      const go = (url) => { location.href = url; };
+      const failed = () => stop("That login didn't work", 'It may be too old. Go back to the other website and press the button again.');
+
+      function login(problem) {
+        const email = el('input', { type: 'email', required: true, autocomplete: 'username' });
+        const pass = el('input', { type: 'password', required: true, autocomplete: 'current-password' });
+        const button = el('button', { className: 'btn main', textContent: 'Log in' });
+        const say = el('p', { textContent: problem || '' });
+        say.setAttribute('role', 'alert');
+        say.hidden = !problem;
+        const form = el('form', { className: 'form' }, el('label', {}, 'Email', email), el('label', {}, 'Password', pass), say, button);
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          button.disabled = true;
+          const { error } = await db.auth.signInWithPassword({ email: email.value.trim(), password: pass.value });
+          if (!error) return ask();
+          button.disabled = false;
+          pass.value = '';
+          say.hidden = false;
+          say.textContent = error.code === 'invalid_credentials' ? "That email and password don't match." : 'That did not work. Try again in a moment.';
+        };
+        show(el('h1', { textContent: 'Log in with Dreamo Games' }), el('p', { textContent: 'Use your Dreamo Games email and password.' }), form);
+      }
+
+      async function ask() {
+        const { data: who } = await db.auth.getUser();
+        if (!who || !who.user) return login();
+        const { data, error } = await db.auth.oauth.getAuthorizationDetails(id);
+        if (error || !data) return failed();
+        if (data.redirect_url) return go(data.redirect_url);   // already said yes before
+
+        const app = data.client.name;
+        const yes = el('button', { type: 'button', className: 'btn main', textContent: 'Continue' });
+        const no = el('button', { type: 'button', className: 'btn', textContent: 'Cancel' });
+        const other = el('button', { type: 'button', className: 'btn', textContent: 'Use another account' });
+        const answer = async (method) => {
+          yes.disabled = no.disabled = other.disabled = true;
+          const r = await db.auth.oauth[method](id);
+          if (r.error || !r.data) return failed();
+          go(r.data.redirect_url);
+        };
+        yes.onclick = () => answer('approveAuthorization');
+        no.onclick = () => answer('denyAuthorization');
+        other.onclick = async () => { await db.auth.signOut({ scope: 'local' }); login(); };
+        show(
+          el('h1', { textContent: `Log in to ${app}?` }),
+          el('p', { textContent: `You are using the account ${who.user.email}. ${app} will see your email and name, but never your password.` }),
+          el('div', { className: 'row' }, yes, no, other),
+        );
+      }
+      ask().catch(failed);
+    })();
+  </script>
+</body>
+</html>

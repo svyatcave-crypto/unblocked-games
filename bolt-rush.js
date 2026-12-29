@@ -310,5 +310,5 @@
   }
 
   U.rush = { mount, cover, room, SHOP, LEDGES };
-  U.STARTERS.splice(2, 0, { id: 'bolt-rush', custom: true, mountGame: mount, cover, kind: 'Escape room', starter: true, title: 'Bolt Rush', author: 'Unblocked Games', about: 'You are tiny and the room is full of bolts. Each one pays $1. Buy better screwdrivers and drones, undo every bolt and run for the door.', mode: 'jump' });
+  U.STARTERS.splice(2, 0, { id: 'bolt-rush', custom: true, mountGame: mount, cover, kind: 'Escape room', starter: true, title: 'Bolt Rush', author: 'Dreamo Games', about: 'You are tiny and the room is full of bolts. Each one pays $1. Buy better screwdrivers and drones, undo every bolt and run for the door.', mode: 'jump' });
 })();

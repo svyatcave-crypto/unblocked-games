@@ -388,5 +388,5 @@
   }
 
   U.squish = { mount, cover, Parkour, Drive, Squishy, KINDS, COURSES, CARS, COLS, SPOT, FAMS, WAYS, SOUNDS, soundName, speaker, drawParkour, drawKind };
-  U.STARTERS.splice(1, 0, { id: 'squish-drive', custom: true, mountGame: mount, cover, kind: 'ASMR', starter: true, title: 'Squish Drive', author: 'Unblocked Games', about: 'Do parkour to collect random squishies, then slowly drive over them. Build your own parkour and make your own squishies with 200 sounds. Best with headphones.', mode: 'jump' });
+  U.STARTERS.splice(1, 0, { id: 'squish-drive', custom: true, mountGame: mount, cover, kind: 'ASMR', starter: true, title: 'Squish Drive', author: 'Dreamo Games', about: 'Do parkour to collect random squishies, then slowly drive over them. Build your own parkour and make your own squishies with 200 sounds. Best with headphones.', mode: 'jump' });
 })();

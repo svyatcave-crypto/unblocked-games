@@ -249,5 +249,5 @@
   const line0 = line;
 
   U.race = { mount, cover, road, paint, Car, TRACKS, LOOKS, goodName, newName };
-  U.STARTERS.splice(1, 0, { id: 'race', custom: true, mountGame: mount, cover, kind: 'Racing with friends', starter: true, title: 'Race', author: 'Unblocked Games', about: 'You get a random username. Tell it to a friend, type in theirs, and race each other live. You can also race the computer and draw your own tracks.', mode: 'jump' });
+  U.STARTERS.splice(1, 0, { id: 'race', custom: true, mountGame: mount, cover, kind: 'Racing with friends', starter: true, title: 'Race', author: 'Dreamo Games', about: 'You get a random username. Tell it to a friend, type in theirs, and race each other live. You can also race the computer and draw your own tracks.', mode: 'jump' });
 })();
