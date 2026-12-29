@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Unblocked Games</string>
+  <color name="blue">#1f49d8</color>
+  <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:statusBarColor">@color/blue</item>
+    <item name="android:navigationBarColor">@color/blue</item>
+    <item name="android:windowBackground">@color/blue</item>
+  </style>
+</resources>
