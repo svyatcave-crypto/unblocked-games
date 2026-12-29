@@ -1,0 +1,41 @@
+# Builds the Android / Fire tablet app and puts it in Releases.
+# Games update by themselves through the site. Only run this again if the app itself changes.
+# Each build is signed with a new throwaway key, so people must remove the old app before installing a new build.
+name: Tablet app
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          set -euo pipefail
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | grep -v rc | sort -V | tail -1)
+          JAR=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar | sort -V | tail -1)
+          echo "Using $TOOLS and $JAR"
+          mkdir -p out/gen out/classes out/dex
+          "$TOOLS/aapt2" compile --dir android/res -o out/res.zip
+          "$TOOLS/aapt2" link -o out/base.apk -I "$JAR" --manifest android/AndroidManifest.xml --java out/gen \
+            --min-sdk-version 22 --target-sdk-version 34 --version-code "$GITHUB_RUN_NUMBER" --version-name "1.$GITHUB_RUN_NUMBER" out/res.zip
+          javac -source 8 -target 8 -Xlint:-options -classpath "$JAR" -d out/classes $(find android/src out/gen -name '*.java')
+          "$TOOLS/d8" --release --min-api 22 --lib "$JAR" --output out/dex $(find out/classes -name '*.class')
+          zip -j out/base.apk out/dex/classes.dex
+          "$TOOLS/zipalign" -f 4 out/base.apk out/unblocked-games.apk
+          export PASS=$(openssl rand -hex 24)
+          keytool -genkeypair -keystore out/key.p12 -storetype PKCS12 -storepass:env PASS -alias app -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Unblocked Games"
+          "$TOOLS/apksigner" sign --ks out/key.p12 --ks-pass env:PASS out/unblocked-games.apk
+          rm out/key.p12
+          "$TOOLS/apksigner" verify --verbose --min-sdk-version 22 out/unblocked-games.apk
+          "$TOOLS/aapt2" dump badging out/unblocked-games.apk
+          sha256sum out/unblocked-games.apk
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view tablet-app >/dev/null 2>&1 || gh release create tablet-app --title "Tablet app" --notes "The Unblocked Games app for Fire and Android tablets."
+          gh release upload tablet-app out/unblocked-games.apk --clobber
